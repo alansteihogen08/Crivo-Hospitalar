@@ -205,9 +205,12 @@ export const DrugCatalogModal: React.FC<DrugCatalogModalProps> = ({
                 drug.tags.includes('bolsa_pronta_rtu') ||
                 (drug.brandName && drug.brandName.toLowerCase().includes('bolsa pronta'));
 
-              const finalBulaUrl = drug.bulaSlug
-                ? `https://bula.com.br/${drug.bulaSlug}`
-                : `https://bula.com.br/buscar?termo=${encodeURIComponent(drug.name)}`;
+              const finalBulaUrl =
+                drug.bulaUrl ||
+                (drug.bulaSlug
+                  ? `https://bula.com.br/${drug.bulaSlug}`
+                  : `https://bula.com.br/buscar?termo=${encodeURIComponent(drug.name)}`);
+              const bulaButtonText = drug.bulaLabel || 'Bula Online (bula.com.br)';
 
               return (
                 <div
@@ -313,7 +316,6 @@ export const DrugCatalogModal: React.FC<DrugCatalogModalProps> = ({
                       <span className="truncate">
                         Fonte Oficial: Bula ANVISA • {drug.brandName || drug.name}
                         {drug.manufacturer ? ` (${drug.manufacturer})` : ''}
-                        {drug.anvisaRecord ? ` • MS: ${drug.anvisaRecord}` : ''}
                       </span>
                     </div>
 
@@ -323,7 +325,7 @@ export const DrugCatalogModal: React.FC<DrugCatalogModalProps> = ({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900 hover:underline shrink-0"
                     >
-                      <span>Bula Online (bula.com.br)</span>
+                      <span>{bulaButtonText}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>

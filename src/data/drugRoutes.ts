@@ -1726,6 +1726,97 @@ export const DRUG_ROUTE_REGISTRY: Record<string, DrugRouteConfig> = {
       incompatible: true,
       reason: 'Via intravenosa é contraindicada para codeína. Não infundir em acessos venosos ou NPT.'
     }
+  },
+  clopidogrel: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar com água, com ou sem alimentos.',
+      SNE: 'Comprimido revestido simples pode ser triturado e disperso em 15-20 mL de água filtrada para administração imediata, seguido de lavagem da sonda.'
+    }
+  },
+  acido_acetilsalicilico: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Comprimidos com revestimento entérico (AAS Protect®) devem ser deglutidos inteiros, sem partir ou mastigar. Na SCA, utilizar comprimido convencional mastigado para ação rápida.',
+      SNE: 'NÃO triturar comprimidos gastrorresistentes (revestimento entérico). Utilizar apenas comprimido simples convencional triturado e disperso em água, seguido de flush.'
+    }
+  },
+  eritromicina: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar preferencialmente com alimentos para minimizar intolerância gástrica.',
+      SNE: 'Preferir a suspensão oral. Se necessário usar comprimidos, evitar formulações gastrorresistentes; lavar a sonda com 20 mL de água antes e após.'
+    }
+  },
+  diclofenaco: {
+    availableRoutes: ['VO', 'IM'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Comprimidos com revestimento entérico ou liberação prolongada não devem ser partidos nem mastigados. Ingerir inteiros com água.',
+      IM: 'Administrar por via intramuscular PROFUNDA no quadrante superior externo do glúteo (máximo 2 dias). Via IV direta é contraindicada para a apresentação IM.'
+    }
+  },
+  cetoprofeno: {
+    availableRoutes: ['IV', 'VO', 'IM'],
+    defaultRoute: 'IV',
+    routeNotes: {
+      IV: 'Diluir o frasco-ampola de 100 mg em 100 a 150 mL de SF 0,9% ou SG 5% e infundir lentamente em 20 minutos. Proteger da luz durante a infusão.',
+      VO: 'Ingerir durante ou logo após as refeições com água. Formulações de liberação prolongada não devem ser partidas nem mastigadas.',
+      IM: 'Injeção intramuscular profunda no quadrante superior externo do glúteo.'
+    },
+    nptIncompatibility: {
+      incompatible: true,
+      reason: 'Risco de precipitação físico-química com soluções de Nutrição Parenteral. Infundir em acesso exclusivo ou pausar e lavar a via.'
+    }
+  },
+  apixabana: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Tomar com ou sem alimentos, a cada 12 horas.',
+      SNE: 'Conforme bula, os comprimidos podem ser triturados e suspensos em 60 mL de água ou SG 5% e administrados imediatamente via sonda nasogástrica, realizando flush em seguida.'
+    }
+  },
+  levotiroxina: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Tomar em jejum (30 a 60 minutos antes do desjejum), apenas com água. Separar em pelo menos 4 horas de cálcio, ferro e antiácidos.',
+      SNE: 'Pausar a dieta enteral por pelo menos 1 hora antes e 1 hora após a administração. Triturar, dispersar em 15-20 mL de água e lavar bem a sonda.'
+    }
+  },
+  lorazepam: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar com água, com ou sem alimentos.',
+      SNE: 'Comprimidos convencionais podem ser triturados e dispersos em 15-20 mL de água para administração pela sonda, realizando flush em seguida.'
+    }
+  },
+  carbonato_de_litio: {
+    availableRoutes: ['VO', 'SNE'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar durante ou após as refeições para melhor tolerância gástrica. Comprimidos de liberação prolongada (CR) não devem ser partidos nem mastigados.',
+      SNE: 'Utilizar apenas comprimidos de liberação imediata (NUNCA triturar a formulação CR). Monitorar litemia rigorosamente após mudança de via.'
+    }
+  },
+  metilfenidato: {
+    availableRoutes: ['VO'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar pela manhã (e segunda dose no início da tarde para liberação imediata). Cápsulas LA podem ser abertas e seus grânulos espalhados em alimento pastoso frio sem mastigar os grânulos.'
+    }
+  },
+  lisdexanfetamina: {
+    availableRoutes: ['VO'],
+    defaultRoute: 'VO',
+    routeNotes: {
+      VO: 'Administrar 1x ao dia pela manhã. Conforme bula, a cápsula pode ser engolida inteira ou aberta e todo o pó dissolvido em água, suco de laranja ou iogurte para consumo imediato.'
+    }
   }
 };
 

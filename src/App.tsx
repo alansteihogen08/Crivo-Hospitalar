@@ -665,7 +665,7 @@ export default function App() {
             <span>Suporte à Decisão Clínica & Farmacoterapia</span>
           </div>
           <div className="text-[10px] sm:text-[11px] text-slate-400 break-words max-w-full">
-            Fórmula Cockcroft-Gault • Critérios Beers • Guia ILAS • Tabela SOPTERJ
+            Fórmula Cockcroft-Gault • Bulas Oficiais ANVISA • Diretrizes Terapia Nutricional
           </div>
         </div>
       </footer>

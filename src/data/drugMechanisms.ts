@@ -936,8 +936,63 @@ export const DRUG_MECHANISMS: Record<string, DrugMechanismInfo> = {
     mechanism: "Inibe a condu\u00e7\u00e3o vestibular e a estimula\u00e7\u00e3o labir\u00edntica no sistema vestibular do ouvido interno e no n\u00facleo do v\u00f4mito no tronco cerebral, inibindo impulsos de cinetose e vertigem perif\u00e9rica acompanhados de seda\u00e7\u00e3o central suave."
   },
   prometazina: {
-    pharmacologicalClass: "Anti-histam\u00ednico fenotiaz\u00ednico de 1\u00aa gera\u00e7\u00e3o com forte a\u00e7\u00e3o sedativa",
-    molecularTarget: "Receptores Histam\u00ednicos H1, Alfa-1 adren\u00e9rgicos e Muscar\u00ednicos centrais",
-    mechanism: "Bloqueia competitivamente os receptores H1 centrais e perif\u00e9ricos da histamina com afinidade significativa por receptores alfa-adren\u00e9rgicos e muscar\u00ednicos. Exerce potente controle de rea\u00e7\u00f5es anafil\u00e1ticas e v\u00f4mitos refrat\u00e1rios, associado a forte efeito sedativo e ansiol\u00edtico no manejo de agita\u00e7\u00e3o e n\u00e1useas p\u00f3s-operat\u00f3rias."
+    pharmacologicalClass: "Anti-histamínico fenotiazínico de 1ª geração com forte ação sedativa",
+    molecularTarget: "Receptores Histamínicos H1, Alfa-1 adrenérgicos e Muscarínicos centrais",
+    mechanism: "Bloqueia competitivamente os receptores H1 centrais e periféricos da histamina com afinidade significativa por receptores alfa-adrenérgicos e muscarínicos. Exerce potente controle de reações anafiláticas e vômitos refratários, associado a forte efeito sedativo e ansiolítico no manejo de agitação e náuseas pós-operatórias."
   },
+  clopidogrel: {
+    pharmacologicalClass: "Antiplaquetário tienopiridínico (Inibidor do receptor P2Y12)",
+    molecularTarget: "Receptor plaquetário de ADP (subtipo P2Y12)",
+    mechanism: "Pró-fármaco que necessita de biotransformação hepática (principalmente via CYP2C19) em seu metabólito ativo, o qual inibe seletiva e irreversivelmente a ligação do difosfato de adenosina (ADP) ao receptor plaquetário P2Y12 e a subsequente ativação do complexo glicoproteico GPIIb/IIIa, inibindo a agregação plaquetária por toda a vida útil da plaqueta."
+  },
+  acido_acetilsalicilico: {
+    pharmacologicalClass: "Antiplaquetário / Analgésico e antipirético salicilato",
+    molecularTarget: "Enzima Ciclo-oxigenase 1 (COX-1) plaquetária e COX-2",
+    mechanism: "Acetila irreversivelmente o sítio ativo da enzima ciclo-oxigenase (COX-1) nas plaquetas, bloqueando a síntese de tromboxano A2 (potente vasoconstritor e indutor da agregação plaquetária) durante todo o ciclo de vida plaquetário. Em doses maiores, inibe a síntese de prostaglandinas mediadoras de dor, inflamação e febre."
+  },
+  eritromicina: {
+    pharmacologicalClass: "Antibacteriano macrolídeo",
+    molecularTarget: "Subunidade ribossômica 50S bacteriana",
+    mechanism: "Liga-se reversivelmente à subunidade ribossômica 50S de microrganismos suscetíveis, bloqueando a etapa de translocação da síntese proteica bacteriana dependente de RNA. Exerce ação primariamente bacteriostática (podendo ser bactericida em concentrações elevadas contra microrganismos altamente sensíveis)."
+  },
+  diclofenaco: {
+    pharmacologicalClass: "Anti-inflamatório não esteroidal (AINE) derivado do ácido fenilacético",
+    molecularTarget: "Enzimas Ciclo-oxigenase 1 e 2 (COX-1 e COX-2)",
+    mechanism: "Inibe de forma reversível e potente as enzimas ciclo-oxigenases (COX-1 e COX-2), reduzindo a biossíntese de prostaglandinas envolvidas na patogênese da inflamação, dor e febre."
+  },
+  cetoprofeno: {
+    pharmacologicalClass: "Anti-inflamatório não esteroidal (AINE) derivado do ácido propiônico",
+    molecularTarget: "Enzimas Ciclo-oxigenase 1 e 2 (COX-1 e COX-2)",
+    mechanism: "Inibe a síntese periférica e central de prostaglandinas através do bloqueio da ciclo-oxigenase (COX-1 e COX-2), estabiliza a membrana lisossomal e exerce atividade antibradicinina, conferindo efeito anti-inflamatório, analgésico e antipirético."
+  },
+  apixabana: {
+    pharmacologicalClass: "Anticoagulante oral direto (DOAC) inibidor seletivo do Fator Xa",
+    molecularTarget: "Fator Xa livre e ligado ao coágulo na cascata de coagulação",
+    mechanism: "Inibidor potente, reversível, direto e altamente seletivo do sítio ativo do Fator Xa, sem requerer antitrombina III para sua atividade antitrombótica. Ao bloquear o Fator Xa livre e ligado à protrombinase, impede a geração de trombina e a formação de trombos de fibrina."
+  },
+  levotiroxina: {
+    pharmacologicalClass: "Hormônio tireoidiano sintético (L-tiroxina / T4)",
+    molecularTarget: "Receptores nucleares de hormônio tireoidiano (TR-alfa e TR-beta)",
+    mechanism: "Idêntica ao hormônio T4 produzido endogenamente pela tireoide; nos tecidos periféricos é convertida por desiodases em triiodotironina (T3), que se liga a receptores nucleares regulando a transcrição gênica responsável pelo metabolismo basal, desenvolvimento neural, crescimento e função cardiovascular."
+  },
+  lorazepam: {
+    pharmacologicalClass: "Benzodiazepínico ansiolítico e hipnótico de ação intermediária",
+    molecularTarget: "Sítio benzodiazepínico do complexo receptor GABA-A",
+    mechanism: "Modulador alostérico positivo do complexo receptor GABA-A no sistema nervoso central. Aumenta a afinidade do ácido gama-aminobutírico (GABA) pelo seu receptor, elevando a frequência de abertura dos canais de cloreto com hiperpolarização neuronal e efeito ansiolítico, sedativo, miorrelaxante e anticonvulsivante."
+  },
+  carbonato_de_litio: {
+    pharmacologicalClass: "Estabilizador do humor (Sal inorgânico de lítio)",
+    molecularTarget: "Vias de sinalização intracelular neuronal (Inositol monofosfatase e GSK-3beta)",
+    mechanism: "Altera o transporte de sódio em células nervosas e musculares e modula vias intracelulares de segundos mensageiros, inibindo a inositol monofosfatase e a glicogênio sintase quinase-3 beta (GSK-3beta), o que promove estabilização da neurotransmissão catecolaminérgica/serotoninérgica e neuroproteção no transtorno bipolar."
+  },
+  metilfenidato: {
+    pharmacologicalClass: "Estimulante leve do Sistema Nervoso Central (Derivado piperidínico)",
+    molecularTarget: "Transportadores pré-sinápticos de Dopamina (DAT) e Noradrenalina (NET)",
+    mechanism: "Bloqueia a recaptação pré-sináptica de dopamina e noradrenalina na fenda sináptica (principalmente no córtex pré-frontal e estriado), aumentando a disponibilidade desses neurotransmissores e melhorando a atenção, o foco e o controle inibitório."
+  },
+  lisdexanfetamina: {
+    pharmacologicalClass: "Estimulante do Sistema Nervoso Central (Pró-fármaco anfetamínico)",
+    molecularTarget: "Transportadores DAT/NET e vesículas sinápticas de catecolaminas (via dextroanfetamina)",
+    mechanism: "Pró-fármaco terapeuticamente inativo que, após absorção oral, é hidrolisado enzimaticamente principalmente nas hemácias em L-lisina e dextroanfetamina (ativa). A dextroanfetamina bloqueia a recaptação de noradrenalina e dopamina e promove sua liberação para o espaço extraneuronal."
+  }
 };

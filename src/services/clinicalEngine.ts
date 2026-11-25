@@ -215,21 +215,25 @@ export function runGenericRules(selectedIds: string[], ctx: PatientContext): Cli
     });
   }
 
-  // 12. Critérios de Beers (evitar em idosos)
-  if (idade !== null && idade >= 60) {
-    const evitarIdoso = selectedIds.filter(id => DRUGS[id]?.tags.includes('evitar_idoso'));
-    evitarIdoso.forEach(id => {
-      const d = DRUGS[id];
-      if (!d) return;
-      let motivo = 'sedação prolongada, quedas e delirium';
-      if (d.tags.includes('benzodiazepinico')) motivo = 'sedação prolongada, quedas e delirium (ação longa)';
-      else if (d.tags.includes('triciclico')) motivo = 'efeitos anticolinérgicos, sedação, hipotensão ortostática e arritmias (QT)';
-      findings.push({
-        key: `evitar_idoso_${id}`,
-        severity: 'atencao',
-        drugs: d.name,
-        text: `Medicamento desaconselhado em idosos (Critérios de Beers) devido ao risco de ${motivo}. Considerar alternativa com menor meia-vida ou perfil mais seguro.`
-      });
+  // 12. Duplicidade de AINEs (risco gastrointestinal e renal descrito em bula)
+  const aines = drugsWithTag(selectedIds, 'aine');
+  if (aines.length >= 2) {
+    findings.push({
+      key: 'duplicidade_aine',
+      severity: 'critico',
+      drugs: aines.join(' + '),
+      text: 'Associação concomitante de dois ou mais anti-inflamatórios não esteroidais (AINEs): contraindicação/evitar conforme bula devido ao aumento aditivo do risco de ulceração, hemorragia e perfuração gastrointestinal e piora da função renal sem benefício analgésico adicional.'
+    });
+  }
+
+  // 12b. AINE associado a Anticoagulante ou Antiplaquetário (risco hemorrágico em bula)
+  const antitromboticos = drugsWithTag(selectedIds, 'anticoagulante').concat(drugsWithTag(selectedIds, 'antiplaquetario'));
+  if (aines.length && antitromboticos.length) {
+    findings.push({
+      key: 'aine_antitrombotico',
+      severity: 'critico',
+      drugs: [...new Set(aines)].join(' + ') + ' × ' + [...new Set(antitromboticos)].join(' + '),
+      text: 'Anti-inflamatório não esteroidal (AINE) associado a anticoagulante ou antiplaquetário: risco aumentado de sangramento gastrointestinal e hemorragias graves (descrito em bula). Evitar associação; quando indispensável, monitorar sinais de sangramento e hemoglobina.'
     });
   }
 
@@ -457,6 +461,18 @@ function runRouteAndDietRules(
         findingCategory: 'via',
         drugs: `${drugName} (SNE)`,
         text: 'Varfarina via Sonda Enteral: a vitamina K presente na dieta enteral contínua neutraliza o efeito anticoagulante, somada à perda de fração ativa por adsorção na parede plástica da sonda. Conduta: monitorar o RNI com maior frequência e atentar que pausas ou reinícios de dieta enteral exigirão ajustes imediatos da dose.'
+      });
+    }
+
+    // Regra: Levotiroxina via SNE
+    if (id === 'levotiroxina' && route === 'SNE') {
+      findings.push({
+        key: 'levotiroxina_sne_dieta',
+        severity: 'atencao',
+        route: 'SNE',
+        findingCategory: 'via',
+        drugs: `${drugName} (SNE)`,
+        text: 'Levotiroxina via Sonda Enteral: alimentos, fibras e sais de cálcio/ferro presentes na nutrição enteral reduzem expressivamente a absorção da levotiroxina (descrito em bula). Conduta: pausar a dieta enteral por pelo menos 1 hora antes e 1 hora após a administração, administrar com água filtrada e monitorar TSH e T4 livre.'
       });
     }
 

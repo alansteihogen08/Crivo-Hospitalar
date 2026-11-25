@@ -4,18 +4,12 @@ import {
   Search,
   FileCheck,
   ExternalLink,
-  Copy,
-  Check,
   BookOpen,
   Scale,
-  ShieldAlert,
-  Apple,
-  Syringe,
   FileText
 } from 'lucide-react';
 import { DRUGS } from '../data/drugs';
-import { Drug } from '../types';
-import { EXTERNAL_GUIDELINES, ExternalReference } from '../data/externalGuidelines';
+import { EXTERNAL_GUIDELINES } from '../data/externalGuidelines';
 
 interface ReferencesModalProps {
   isOpen: boolean;
@@ -26,8 +20,6 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
   const [activeTab, setActiveTab] = useState<'bula' | 'diretrizes'>('bula');
   const [search, setSearch] = useState('');
   const [selectedLetter, setSelectedLetter] = useState<string>('TODOS');
-  const [copiedDrug, setCopiedDrug] = useState<string | null>(null);
-  const [copiedGuideline, setCopiedGuideline] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
 
   // Sort drugs alphabetically (A-Z)
@@ -60,8 +52,7 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
         !q ||
         drug.name.toLowerCase().includes(q) ||
         (drug.brandName && drug.brandName.toLowerCase().includes(q)) ||
-        (drug.manufacturer && drug.manufacturer.toLowerCase().includes(q)) ||
-        (drug.anvisaRecord && drug.anvisaRecord.includes(q));
+        (drug.manufacturer && drug.manufacturer.toLowerCase().includes(q));
 
       const firstChar = drug.name.trim().charAt(0).toUpperCase();
       const matchesLetter =
@@ -91,26 +82,6 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
   }, [search, selectedCategory]);
 
   if (!isOpen) return null;
-
-  const handleCopyCitation = (drug: Drug) => {
-    const brand = drug.brandName ? `${drug.brandName} (${drug.name})` : drug.name;
-    const lab = drug.manufacturer || 'Laboratório Farmacêutico Credenciado';
-    const reg = drug.anvisaRecord ? ` Reg. MS nº ${drug.anvisaRecord}.` : '';
-    const citation = `BRASIL. Agência Nacional de Vigilância Sanitária (ANVISA). Bula do Medicamento: ${brand} — ${lab}.${reg} Brasília, DF. Disponível no Bulário Eletrônico da ANVISA.`;
-    navigator.clipboard?.writeText(citation);
-    setCopiedDrug(drug.name);
-    setTimeout(() => {
-      setCopiedDrug((prev) => (prev === drug.name ? null : prev));
-    }, 2000);
-  };
-
-  const handleCopyGuidelineCitation = (g: ExternalReference) => {
-    navigator.clipboard?.writeText(g.fullCitation);
-    setCopiedGuideline(g.id);
-    setTimeout(() => {
-      setCopiedGuideline((prev) => (prev === g.id ? null : prev));
-    }, 2000);
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in font-sans">
@@ -296,11 +267,12 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
               </div>
             ) : (
               filteredDrugs.map((drug, index) => {
-                const finalBulaUrl = drug.bulaSlug
-                  ? `https://bula.com.br/${drug.bulaSlug}`
-                  : `https://bula.com.br/buscar?termo=${encodeURIComponent(drug.name)}`;
-                const bulaButtonText = 'Bula Online (bula.com.br)';
-                const isCopied = copiedDrug === drug.name;
+                const finalBulaUrl =
+                  drug.bulaUrl ||
+                  (drug.bulaSlug
+                    ? `https://bula.com.br/${drug.bulaSlug}`
+                    : `https://bula.com.br/buscar?termo=${encodeURIComponent(drug.name)}`);
+                const bulaButtonText = drug.bulaLabel || 'Bula Online (bula.com.br)';
 
                 return (
                   <div
@@ -340,36 +312,12 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
                               ? 'Genérico Padrão ANVISA'
                               : 'Medicamento de Referência'}
                           </span>
-                          {drug.anvisaRecord && (
-                            <span className="text-slate-500 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                              Reg. MS: <strong className="text-slate-700">{drug.anvisaRecord}</strong>
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Actions Bar */}
                     <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopyCitation(drug)}
-                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-mono text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition cursor-pointer"
-                        title="Copiar citação institucional para prontuário"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span className="text-emerald-700 font-semibold">Copiado</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>Copiar Citação</span>
-                          </>
-                        )}
-                      </button>
-
                       <a
                         href={finalBulaUrl}
                         target="_blank"
@@ -419,7 +367,6 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
                 </div>
               ) : (
                 filteredGuidelines.map((g) => {
-                  const isCopied = copiedGuideline === g.id;
                   const catBadges: Record<string, { label: string; color: string }> = {
                     nutricao_enteral: { label: 'Nutrição Enteral (SNE)', color: 'bg-amber-100 text-amber-900 border-amber-300' },
                     nutricao_parenteral: { label: 'Nutrição Parenteral (NPT)', color: 'bg-purple-100 text-purple-900 border-purple-300' },
@@ -480,28 +427,9 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
                         </ul>
                       </div>
 
-                      {/* Ações: Copiar Citação ABNT e Acessar Documento Oficial */}
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyGuidelineCitation(g)}
-                          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-mono text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition cursor-pointer"
-                          title="Copiar citação formatada ABNT"
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span className="text-emerald-700 font-semibold">Citação Copiada (ABNT)</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span>Copiar Citação ABNT</span>
-                            </>
-                          )}
-                        </button>
-
-                        {g.link && (
+                      {/* Acessar Documento Oficial */}
+                      {g.link && (
+                        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
                           <a
                             href={g.link}
                             target="_blank"
@@ -512,8 +440,8 @@ export const ReferencesModal: React.FC<ReferencesModalProps> = ({ isOpen, onClos
                             <span>Acessar Documento Oficial</span>
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                           </a>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })

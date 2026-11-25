@@ -1538,7 +1538,7 @@ const RAW_DRUGS: Record<string, Drug> = {
       { min: 30, max: 59, dose: 'Iniciar com 1,25mg a 2,5mg/dia; alto risco de acúmulo de metabólitos ativos' },
       { min: 0, max: 29, dose: 'Contraindicada formalmente (risco severo de hipoglicemia prolongada e refratária)' },
     ],
-    dialysis: 'Contraindicada em pacientes dialíticos e em idosos (Critérios de Beers).',
+    dialysis: 'Contraindicada em pacientes dialíticos ou com insuficiência renal grave (risco de hipoglicemia grave e prolongada).',
     effects: ['Hipoglicemia severa, prolongada e recorrente (meia-vida biológica estendida)', 'Ganho de peso', 'Colestase hepática (rara)'],
     monitor: ['Glicemia capilar seriada', 'Função renal', 'Sinais autonômicos e neuroglicopênicos de hipoglicemia'],
     maxDose: { value: '20mg/dia (doses acima de 10mg raramente trazem melhora do controle glicêmico)' }
@@ -1703,7 +1703,7 @@ const RAW_DRUGS: Record<string, Drug> = {
       { min: 0, max: 999, dose: '5mg a 10mg VO 1x/dia imediatamente antes de deitar (dose padrão de 5mg para mulheres e idosos). Não requer ajuste posológico na insuficiência renal.' }
     ],
     dialysis: 'Não dialisável por hemodiálise (alta ligação proteica ~92% e biotransformação hepática extensiva via CYP3A4).',
-    effects: ['Comportamentos complexos do sono potencialmente perigosos (sonambulismo, dirigir adormecido, compras noturnas e amnésia anterógrada total)', 'Alucinações hipnagógicas, delírios e pesadelos', 'Quedas, vertigem e alto risco de fratura de fêmur em idosos (Critérios de Beers)', 'Tolerância, dependência e insônia rebote intensa na suspensão abrupta'],
+    effects: ['Comportamentos complexos do sono potencialmente perigosos (sonambulismo, dirigir adormecido, compras noturnas e amnésia anterógrada total)', 'Alucinações hipnagógicas, delírios e pesadelos', 'Quedas, vertigem e risco de fraturas, especialmente em pacientes idosos', 'Tolerância, dependência e insônia rebote intensa na suspensão abrupta'],
     monitor: ['Sintomas neuropsiquiátricos e episódios de amnésia', 'Tempo total de uso (recomenda-se tratamento curto de no máximo 2 a 4 semanas)', 'Coordenação motora e nível de vigília matinal'],
     maxDose: { value: '10mg/dia (5mg/dia em mulheres, idosos ou insuficiência hepática)' }
   },
@@ -1716,7 +1716,7 @@ const RAW_DRUGS: Record<string, Drug> = {
       { min: 0, max: 9, dose: '25mg a 50mg a cada 12 a 18 horas' }
     ],
     dialysis: 'Não dialisável por hemodiálise (amplo volume de distribuição tecidual e ligação proteica). Não requer dose pós-HD.',
-    effects: ['Sedação pronunciada, sonolência profunda e lentificação psicomotora acentuada', 'Efeitos anticolinérgicos clássicos: xerostomia (boca seca), retenção urinária aguda (especialmente em homens com HPB), visão turva, midríase, constipação severa e taquicardia sinusal', 'Delirium e confusão mental aguda em idosos (Critérios de Beers)', 'Prolongamento do intervalo QT em superdosagem ou uso crônico acumulado'],
+    effects: ['Sedação pronunciada, sonolência profunda e lentificação psicomotora acentuada', 'Efeitos anticolinérgicos clássicos: xerostomia (boca seca), retenção urinária aguda (especialmente em homens com HPB), visão turva, midríase, constipação severa e taquicardia sinusal', 'Confusão mental, sedação excessiva e tontura, especialmente em pacientes idosos', 'Prolongamento do intervalo QT em superdosagem ou uso crônico acumulado'],
     monitor: ['Débito urinário e palpação de globo vesical', 'Estado mental e nível de consciência em idosos', 'Pressão intraocular em pacientes com suspeita de glaucoma de ângulo fechado'],
     maxDose: { value: '400mg/dia (100mg por dose IV/VO)' }
   },
@@ -1738,7 +1738,7 @@ const RAW_DRUGS: Record<string, Drug> = {
       { min: 0, max: 999, dose: '50mg a 100mg VO a cada 4 a 6 horas (ou 25mg a 50mg IV diluído infundido lentamente em no mínimo 2 minutos). Não requer ajuste renal.' }
     ],
     dialysis: 'Não dialisável de forma relevante; não requer dose suplementar pós-HD.',
-    effects: ['Sedação e sonolência proeminentes (efeito potencializado com álcool e outros sedativos)', 'Efeitos anticolinérgicos: boca seca, retenção urinária aguda, constipação intestinal, taquicardia sinusal e turvação visual', 'Piora de delirium e desorientação têmpora-espacial em idosos hospitalizados (Critérios de Beers)', 'Irritação endotelial e dor se administrado em bolus IV rápido não diluído'],
+    effects: ['Sedação e sonolência proeminentes (efeito potencializado com álcool e outros sedativos)', 'Efeitos anticolinérgicos: boca seca, retenção urinária aguda, constipação intestinal, taquicardia sinusal e turvação visual', 'Confusão mental e desorientação, especialmente em pacientes idosos', 'Irritação endotelial e dor se administrado em bolus IV rápido não diluído'],
     monitor: ['Alívio de náuseas, vômitos e cinetose', 'Nível de alerta e retenção urinária vesical', 'Frequência cardíaca (taquicardia anticolinérgica)'],
     maxDose: { value: '400mg/dia (100mg por dose)' }
   },
@@ -2081,6 +2081,149 @@ const RAW_DRUGS: Record<string, Drug> = {
     monitor: ['Escala de dor e nível de sedação (escala de Ramsay ou RASS)', 'Frequência respiratória e oximetria de pulso', 'Hábito intestinal diário', 'Uso concomitante com outros depressores do SNC'],
     food: ['Pode ser tomado com ou sem alimentos; tomar com alimentos reduz náuseas.'],
     maxDose: { value: '240 mg/dia' }
+  },
+  clopidogrel: {
+    name: 'Bissulfato de Clopidogrel',
+    tags: ['antiplaquetario', 'cardiovascular', 'risco_sangramento'],
+    renal: [
+      { min: 0, max: 999, dose: '75 mg VO 1x/dia (dose de ataque de 300 mg na Síndrome Coronariana Aguda). Não requer ajuste posológico na insuficiência renal; experiência terapêutica limitada em insuficiência renal grave (usar com cautela).' }
+    ],
+    dialysis: 'Não requer ajuste específico descrito em bula; usar com cautela devido à experiência limitada em insuficiência renal grave e risco de sangramento.',
+    effects: ['Hemorragias e sangramentos (epistaxe, hematomas, sangramento gastrointestinal, hematúria)', 'Dispepsia, dor abdominal e diarreia', 'Púrpura Trombocitopênica Trombótica (PTT — rara, porém grave)', 'Rash cutâneo e prurido'],
+    monitor: ['Sinais clínicos de sangramento ativo ou oculto', 'Hemograma / hemoglobina em uso prolongado ou associação antitrombótica', 'Interação com inibidores fortes ou moderados de CYP2C19 (como omeprazol)'],
+    food: ['Pode ser administrado com ou sem alimentos.'],
+    maxDose: { value: '75 mg/dia (manutenção)', note: '300 mg em dose única de ataque na SCA' }
+  },
+  acido_acetilsalicilico: {
+    name: 'Ácido Acetilsalicílico (AAS)',
+    tags: ['antiplaquetario', 'analgesico', 'cardiovascular', 'risco_sangramento', 'renal_ajuste'],
+    renal: [
+      { min: 30, max: 999, dose: 'Antiagregação plaquetária: 100 mg VO 1x/dia (ataque 150-300 mg na SCA). Analgesia/antipirese: 500 mg a 1000 mg a cada 4-8h (máx 4 g/dia).' },
+      { min: 10, max: 29, dose: 'Antiagregação: 100 mg/dia com cautela e monitorização de função renal/sangramento. Evitar doses analgésicas/anti-inflamatórias elevadas.' },
+      { min: 0, max: 9, dose: 'Contraindicado em insuficiência renal grave (conforme bula).' }
+    ],
+    dialysis: 'Dialisável por hemodiálise em casos de intoxicação; contraindicado em insuficiência renal grave em doses usuais segundo bula (reavaliar risco/benefício em baixa dose cardiovascular).',
+    effects: ['Irritação gástrica, dispepsia, úlcera péptica e sangramento gastrointestinal', 'Aumento do tempo de sangramento, equimoses e epistaxe', 'Broncoespasmo / exacerbação de asma em pacientes sensíveis a salicilatos', 'Zumbido e tontura (sinais de salicilismo em doses elevadas)', 'Síndrome de Reye em crianças e adolescentes com infecções virais'],
+    monitor: ['Sinais de sangramento gastrointestinal (melena, hematêmese)', 'Hemoglobina e hematócrito se uso crônico ou associação com outros antitrombóticos', 'Função renal'],
+    food: ['Administrar com água; comprimidos com revestimento entérico (AAS Protect®) devem ser engolidos inteiros, sem partir ou mastigar, preferencialmente antes das refeições.'],
+    maxDose: { value: '300 mg/dia (cardiovascular) / 4 g/dia (analgésico)' }
+  },
+  eritromicina: {
+    name: 'Eritromicina',
+    tags: ['antibiotico', 'macrolideo', 'inibidor_cyp3a4_potente', 'qt'],
+    renal: [
+      { min: 10, max: 999, dose: '250 mg a 500 mg VO a cada 6 horas (ou 500 mg a cada 12 horas — dose habitual de 1 a 2 g/dia).' },
+      { min: 0, max: 9, dose: 'Reduzir dose em 25% a 50% (máximo de 1,5 a 2 g/dia) pelo risco aumentado de ototoxicidade reversível em insuficiência renal grave.' }
+    ],
+    dialysis: 'Não dialisável de forma significativa por hemodiálise ou diálise peritoneal; não requer dose suplementar pós-HD.',
+    effects: ['Desconforto gastrointestinal acentuado (náuseas, vômitos, cólicas abdominais e diarreia)', 'Prolongamento do intervalo QT e risco de arritmias ventriculares (Torsades de Pointes)', 'Hepatotoxicidade / hepatite colestática (especialmente com estolato de eritromicina)', 'Ototoxicidade / perda auditiva reversível em altas doses ou insuficiência renal grave', 'Inibição potente do CYP3A4 elevando níveis séricos de múltiplos fármacos'],
+    monitor: ['ECG (intervalo QTc) em pacientes de risco ou em uso de outros prolongadores de QT', 'Enzimas hepáticas (TGO, TGP, bilirrubinas) em tratamentos prolongados', 'Interações medicamentosas via CYP3A4 (estatinas, anticoagulantes, bloqueadores de canal de cálcio, carbamazepina)'],
+    food: ['O estolato de eritromicina pode ser administrado com ou sem alimentos; administrar com alimentos melhora a tolerância gástrica.'],
+    maxDose: { value: '4 g/dia (infecções graves)' }
+  },
+  diclofenaco: {
+    name: 'Diclofenaco (Sódico / Potássico)',
+    tags: ['aine', 'analgesico', 'nefrotoxico', 'risco_sangramento', 'renal_ajuste'],
+    renal: [
+      { min: 30, max: 999, dose: '50 mg VO a cada 8 a 12 horas (ou 75 mg IM 1x/dia, máx 2 dias na via IM; até 150 mg/dia). Utilizar a menor dose eficaz pelo menor tempo possível.' },
+      { min: 0, max: 29, dose: 'Contraindicado em insuficiência renal grave (ClCr < 30 mL/min ou falência renal) pelo risco de lesão renal aguda e retenção hídrica.' }
+    ],
+    dialysis: 'Contraindicado em insuficiência renal grave / pacientes em diálise (ligação proteica > 99%, não dialisável).',
+    effects: ['Irritação gástrica, dor epigástrica, úlcera péptica, perfuração e hemorragia gastrointestinal', 'Nefrotoxicidade: redução da perfusão renal, insuficiência renal aguda, retenção hidrossalina e edema', 'Aumento do risco de eventos trombóticos cardiovasculares (IAM e AVC) e elevação da pressão arterial', 'Elevação de transaminases hepáticas (ALT/AST) e hepatotoxicidade', 'Dor, enduração ou necrose no local de aplicação intramuscular profunda se técnica inadequada'],
+    monitor: ['Função renal (creatinina e ureia) e pressão arterial', 'Sinais de sangramento ou dor epigástrica', 'Transaminases hepáticas em uso prolongado'],
+    food: ['Administrar preferencialmente antes das refeições (comprimidos revestidos gastrorresistentes devem ser ingeridos inteiros, sem mastigar ou partir).'],
+    maxDose: { value: '150 mg/dia' }
+  },
+  cetoprofeno: {
+    name: 'Cetoprofeno',
+    tags: ['aine', 'analgesico', 'nefrotoxico', 'risco_sangramento', 'renal_ajuste'],
+    renal: [
+      { min: 30, max: 999, dose: 'VO: 50 mg a 100 mg a cada 8-12h (ou 150-200 mg liberação prolongada 1x/dia). IV: 100 mg diluído em 100-150 mL SF 0,9%/SG 5% infundido em 20 min a cada 8-12h (máx 300 mg/dia).' },
+      { min: 0, max: 29, dose: 'Contraindicado em insuficiência renal severa (conforme bula).' }
+    ],
+    dialysis: 'Contraindicado em insuficiência renal grave / hemodiálise (alta ligação proteica ~99%, não dialisável).',
+    effects: ['Dispepsia, náuseas, gastrite, úlcera péptica e sangramento gastrointestinal', 'Disfunção renal aguda, retenção de sódio/água e edema periférico', 'Elevação da pressão arterial e descompensação de insuficiência cardíaca', 'Reações de fotossensibilidade e hipersensibilidade / broncoespasmo', 'Cefaleia, tontura e sonolência'],
+    monitor: ['Creatinina sérica e débito urinário', 'Pressão arterial', 'Sintomas gastrointestinais e sinais de hemorragia digestiva'],
+    food: ['Na via oral, administrar durante ou imediatamente após as refeições com água para reduzir irritação gástrica.'],
+    maxDose: { value: '300 mg/dia (VO ou IV)', note: '200 mg/dia em idosos ou formulações de liberação prolongada' }
+  },
+  apixabana: {
+    name: 'Apixabana',
+    tags: ['anticoagulante', 'cardiovascular', 'risco_sangramento', 'substrato_cyp3a4', 'renal_ajuste'],
+    renal: [
+      { min: 30, max: 999, dose: 'FA não valvar: 5 mg VO 12/12h (reduzir para 2,5 mg 12/12h se ≥ 2 critérios: idade ≥ 80 anos, peso ≤ 60 kg ou Cr ≥ 1,5 mg/dL). TVP/TEP: 10 mg 12/12h por 7 dias, depois 5 mg 12/12h. Profilaxia ortopédica: 2,5 mg 12/12h.' },
+      { min: 15, max: 29, dose: 'FA não valvar: 2,5 mg VO 12/12h. TVP/TEP: usar com cautela.' },
+      { min: 0, max: 14, dose: 'Não recomendado em ClCr < 15 mL/min ou pacientes em diálise (conforme bula brasileira).' }
+    ],
+    dialysis: 'Não recomendado em pacientes submetidos à diálise pela ausência de estudos clínicos conclusivos na bula ANVISA; hemodiálise tem impacto limitado na depuração (~14% removida).',
+    effects: ['Sangramentos e hemorragias (epistaxe, hematomas, sangramento gastrointestinal, hematúria, hemorragia intracraniana)', 'Anemia secundária a perdas sanguíneas', 'Náuseas'],
+    monitor: ['Sinais clínicos de sangramento ativo ou oculto', 'Hemoglobina e hematócrito periodicamente', 'Função renal (ClCr) e creatinina sérica (critérios de redução de dose)', 'Peso corporal e idade (critérios ABC na FA)'],
+    food: ['Pode ser administrada com ou sem alimentos.'],
+    maxDose: { value: '10 mg/dia (manutenção FA/TEV)', note: '20 mg/dia nos primeiros 7 dias do tratamento agudo de TVP/TEP' }
+  },
+  levotiroxina: {
+    name: 'Levotiroxina Sódica',
+    tags: ['hormonio_tireoidiano', 'endocrinologia', 'janela_terapeutica_estreita'],
+    renal: [
+      { min: 0, max: 999, dose: 'Dose individualizada conforme TSH/T4 livre (adultos: usualmente 1,6 mcg/kg/dia, ~50 a 200 mcg VO 1x/dia em jejum; iniciar com 12,5 a 25 mcg/dia em idosos ou cardiopatas). Não requer ajuste pela função renal.' }
+    ],
+    dialysis: 'Não dialisável (ligação a proteínas plasmáticas > 99%); não requer ajuste ou dose pós-diálise.',
+    effects: ['Sinais de tireotoxicose/hipertireoidismo em superdosagem: taquicardia, palpitações, arritmias cardíacas (fibrilação atrial), angina', 'Tremores, nervosismo, insônia e sudorese excessiva', 'Perda de peso e intolerância ao calor', 'Redução da densidade mineral óssea em supressão excessiva prolongada de TSH'],
+    monitor: ['TSH e T4 livre (6 a 8 semanas após início ou alteração de dose, depois a cada 6-12 meses)', 'Frequência cardíaca e sintomas cardiovasculares (especialmente em idosos e coronariopatas)', 'Adesão ao jejum e afastamento de sais de cálcio, ferro e antiácidos'],
+    food: ['Administrar em dose única diária pela manhã, em JEJUM (30 minutos a 1 hora antes do café da manhã), apenas com água. Afastar por pelo menos 4 horas de sais de cálcio, sulfato ferroso e antiácidos.'],
+    maxDose: { value: 'Individualizada pelo TSH (raramente > 200-300 mcg/dia)' }
+  },
+  lorazepam: {
+    name: 'Lorazepam',
+    tags: ['benzodiazepinico', 'cns_depressor', 'psiquiatria'],
+    renal: [
+      { min: 0, max: 999, dose: 'Ansiedade: 1 mg a 3 mg/dia divididos em 2 a 3 tomadas (dose usual 2-3 mg/dia). Insônia por ansiedade: 1 mg a 2 mg ao deitar. Idosos/debilitados: iniciar com 1 mg/dia. Não requer ajuste específico (glicuronidação hepática direta), porém usar com cautela na disfunção renal grave.' }
+    ],
+    dialysis: 'Não é significativamente removido por hemodiálise; metabólito glicuronídeo inativo pode acumular, usar com cautela.',
+    effects: ['Sedação, sonolência, fadiga e fraqueza muscular', 'Ataxia, tontura e risco aumentado de quedas (especialmente em idosos)', 'Amnésia anterógrada e redução do estado de alerta', 'Depressão respiratória grave quando associado a opioides ou outros depressores do SNC', 'Dependência física/psíquica e síndrome de abstinência na interrupção abrupta'],
+    monitor: ['Nível de sedação e padrão respiratório (especialmente se associado a opioides)', 'Risco de quedas e função cognitiva em idosos', 'Tempo de tratamento e plano de retirada gradual'],
+    food: ['Pode ser administrado com ou sem alimentos.'],
+    maxDose: { value: '10 mg/dia (casos graves sob supervisão)' }
+  },
+  carbonato_de_litio: {
+    name: 'Carbonato de Lítio',
+    tags: ['psiquiatria', 'estabilizador_humor', 'janela_terapeutica_estreita', 'nivel_serico', 'nefrotoxico', 'renal_ajuste', 'serotoninergico'],
+    renal: [
+      { min: 50, max: 999, dose: '600 mg a 1800 mg/dia divididos em 2 a 3 tomadas (ou 1-2x/dia na forma CR), ajustados obrigatoriamente pela litemia sérica (alvo: 0,6 a 1,2 mEq/L).' },
+      { min: 10, max: 49, dose: 'Reduzir dose em 25% a 50% com monitorização intensiva da litemia e creatinina (alto risco de intoxicação por acúmulo renal).' },
+      { min: 0, max: 9, dose: 'Contraindicado em doença renal grave (conforme bula) pelo risco extremo de intoxicação fatal.' }
+    ],
+    dialysis: 'Contraindicado em insuficiência renal grave. Em intoxicação grave, o lítio é altamente dialisável por hemodiálise (tratamento de escolha na toxicidade severa).',
+    effects: ['Intoxicação por lítio (litemia > 1,5 mEq/L): tremores grosseiros, ataxia, disartria, vômitos/diarreia intensos, confusão mental, convulsões e coma', 'Diabetes insipidus nefrogênico (poliúria e polidipsia) e nefropatia intersticial crônica', 'Hipotireoidismo e bócio', 'Tremor fino de mãos, ganho de peso, leucocitose benigna e alterações de ECG (achatamento/inversão de onda T)'],
+    monitor: ['Litemia sérica (colhida 12 horas após a última dose — faixa terapêutica estrita: 0,6 a 1,2 mEq/L)', 'Função renal (creatinina, ureia e ClCr) basal e periódica', 'Função tireoidiana (TSH e T4 livre) e eletrólitos (sódio e cálcio)', 'Estado de hidratação (desidratação e restrição de sódio elevam abruptamente a litemia)'],
+    food: ['Administrar durante ou após as refeições para reduzir irritação gástrica e náuseas. Manter ingestão adequada e constante de líquidos e sal.'],
+    maxDose: { value: '1800 mg/dia (guiado estritamente pela litemia sérica)' }
+  },
+  metilfenidato: {
+    name: 'Cloridrato de Metilfenidato (Ritalina®)',
+    tags: ['psicoestimulante', 'psiquiatria', 'neurologia'],
+    renal: [
+      { min: 0, max: 999, dose: 'TDAH/Narcolepsia: iniciar com 5 mg a 10 mg VO 1 a 2x/dia (manhã e almoço), titulando semanalmente conforme resposta (dose habitual 20 a 30 mg/dia; Ritalina LA®: 10 a 60 mg 1x/dia pela manhã). Não requer ajuste renal específico (metabolização hepática/esterases).' }
+    ],
+    dialysis: 'Metabolizado extensamente em ácido ritalínico (inativo); dados limitados em diálise.',
+    effects: ['Diminuição do apetite, perda de peso e dor abdominal', 'Insônia, nervosismo, ansiedade, irritabilidade e cefaleia', 'Taquicardia, palpitações e elevação da pressão arterial (contraindicado em doença cardiovascular grave ou hipertensão severa)', 'Tiques motores/vocais e risco de exacerbação de psicose ou mania', 'Potencial de abuso e dependência'],
+    monitor: ['Pressão arterial e frequência cardíaca basais e periódicas', 'Peso corporal e apetite (em crianças/adolescentes acompanhar curva de crescimento)', 'Sintomas psiquiátricos (ansiedade, agitação, psicose, ideação) e padrão de sono'],
+    food: ['Pode ser administrado com ou sem alimentos. Evitar administração no final da tarde ou à noite para prevenir insônia.'],
+    maxDose: { value: '60 mg/dia (Ritalina® / Ritalina LA®)' }
+  },
+  lisdexanfetamina: {
+    name: 'Dimesilato de Lisdexanfetamina (Venvanse®)',
+    tags: ['psicoestimulante', 'psiquiatria', 'neurologia', 'serotoninergico', 'renal_ajuste'],
+    renal: [
+      { min: 30, max: 999, dose: 'TDAH / Transtorno de Compulsão Alimentar: iniciar com 30 mg VO 1x/dia pela manhã; titular em incrementos de 20 mg em intervalos semanais até 50 a 70 mg/dia.' },
+      { min: 15, max: 29, dose: 'Dose máxima reduzida para 50 mg/dia (conforme bula).' },
+      { min: 0, max: 14, dose: 'Dose máxima reduzida para 30 mg/dia em doença renal em estágio terminal (conforme bula).' }
+    ],
+    dialysis: 'Lisdexanfetamina e dextroanfetamina não são dialisáveis; em pacientes com doença renal terminal, dose máxima de 30 mg/dia (conforme bula).',
+    effects: ['Redução acentuada do apetite, perda de peso e boca seca', 'Insônia, ansiedade, irritabilidade, agitação e cefaleia', 'Taquicardia, palpitações e aumento da pressão arterial (risco de eventos cardiovasculares em cardiopatia estrutural)', 'Vasculopatia periférica / fenômeno de Raynaud', 'Risco de abuso, dependência e desencadeamento de episódios psicóticos ou maníacos'],
+    monitor: ['Pressão arterial e frequência cardíaca antes de iniciar e periodicamente', 'Peso corporal, apetite e qualidade do sono', 'Rastreio cardiovascular prévio e vigilância de sintomas psiquiátricos (mania, psicose, tiques)'],
+    food: ['Administrar 1x ao dia pela manhã, com ou sem alimentos. Evitar doses à tarde devido ao risco de insônia. A cápsula pode ser aberta e o conteúdo misturado em água, suco de laranja ou iogurte para consumo imediato.'],
+    maxDose: { value: '70 mg/dia (50 mg se ClCr 15-29; 30 mg se ClCr < 15 mL/min)' }
   }
 };
 
@@ -2573,5 +2716,101 @@ export const SPECIFIC_RULES = [
     key: 'clorpromazina_amiodarona',
     severity: 'critico' as const,
     text: 'Clorpromazina e Amiodarona compartilham prolongamento marcante da repolarização ventricular cardíaca (intervalo QTc). Risco iminente de Torsades de Pointes, taquicardia ventricular polimórfica e parada cardiorrespiratória. Monitorar ECG e evitar associação.'
+  },
+  {
+    match: ['clopidogrel', 'omeprazol'],
+    key: 'clopidogrel_omeprazol',
+    severity: 'critico' as const,
+    text: 'Omeprazol inibe a enzima CYP2C19, reduzindo a conversão do Clopidogrel (pró-fármaco) em seu metabólito ativo e diminuindo sua eficácia antiplaquetária (descrito em bula). Conduta: evitar o uso concomitante; quando houver necessidade clínica de IBP, preferir Pantoprazol.'
+  },
+  {
+    match: ['clopidogrel', 'acido_acetilsalicilico'],
+    key: 'clopidogrel_aas',
+    severity: 'atencao' as const,
+    text: 'Dupla antiagregação plaquetária (Clopidogrel + AAS): embora frequentemente indicada em Síndrome Coronariana Aguda ou pós-stent, aumenta o risco de sangramento gastrointestinal e hemorragias (descrito em bula). Monitorar sinais de sangramento e hemoglobina.'
+  },
+  {
+    match: ['apixabana', 'enoxaparina'],
+    key: 'apixabana_enoxaparina',
+    severity: 'critico' as const,
+    text: 'Duplicidade de anticoagulantes (Apixabana + Enoxaparina): associação contraindicada conforme bula devido ao alto risco de hemorragia grave (exceto durante transição terapêutica controlada).'
+  },
+  {
+    match: ['apixabana', 'rivaroxabana'],
+    key: 'apixabana_rivaroxabana',
+    severity: 'critico' as const,
+    text: 'Duplicidade terapêutica de anticoagulantes orais diretos inibidores do Fator Xa (Apixabana + Rivaroxabana): risco crítico de sangramento grave. Suspender imediatamente a sobreposição.'
+  },
+  {
+    match: ['apixabana', 'varfarina'],
+    key: 'apixabana_varfarina',
+    severity: 'critico' as const,
+    text: 'Duplicidade de anticoagulantes orais (Apixabana + Varfarina): risco severo de sangramento grave. Evitar coadministração exceto em protocolo estrito de transição monitorada por RNI.'
+  },
+  {
+    match: ['carbonato_de_litio', 'diclofenaco'],
+    key: 'litio_diclofenaco',
+    severity: 'critico' as const,
+    text: 'Diclofenaco reduz a depuração renal do Lítio e eleva seus níveis séricos, podendo desencadear intoxicação grave por lítio (descrito em bula). Evitar associação; se inevitável, monitorar litemia rigorosamente e ajustar dose.'
+  },
+  {
+    match: ['carbonato_de_litio', 'cetoprofeno'],
+    key: 'litio_cetoprofeno',
+    severity: 'critico' as const,
+    text: 'Cetoprofeno diminui a excreção renal de Lítio, elevando a litemia a níveis potencialmente tóxicos (descrito em bula). Evitar associação ou monitorar estritamente litemia e sinais de toxicidade.'
+  },
+  {
+    match: ['carbonato_de_litio', 'hidroclorotiazida'],
+    key: 'litio_hctz',
+    severity: 'critico' as const,
+    text: 'Diuréticos tiazídicos (Hidroclorotiazida) aumentam a reabsorção tubular proximal de sódio e lítio, reduzindo sua depuração renal e elevando o risco de intoxicação por lítio (descrito em bula). Monitorar litemia e eletrólitos.'
+  },
+  {
+    match: ['carbonato_de_litio', 'furosemida'],
+    key: 'litio_furosemida',
+    severity: 'atencao' as const,
+    text: 'Furosemida pode alterar o balanço de sódio/água e elevar os níveis séricos de Lítio com risco de toxicidade (descrito em bula). Monitorar litemia, função renal e hidratação.'
+  },
+  {
+    match: ['carbonato_de_litio', 'losartana'],
+    key: 'litio_losartana',
+    severity: 'atencao' as const,
+    text: 'Antagonistas dos receptores de angiotensina II (Losartana) podem reduzir a eliminação renal do Lítio e provocar aumento reversível da litemia e toxicidade (descrito em bula). Monitorar litemia sérica com frequência.'
+  },
+  {
+    match: ['carbonato_de_litio', 'enalapril'],
+    key: 'litio_enalapril',
+    severity: 'atencao' as const,
+    text: 'Inibidores da ECA (Enalapril) reduzem a depuração renal de Lítio, podendo elevar a litemia a níveis tóxicos (descrito em bula). Monitorar litemia e função renal regularmente.'
+  },
+  {
+    match: ['carbonato_de_litio', 'captopril'],
+    key: 'litio_captopril',
+    severity: 'atencao' as const,
+    text: 'Inibidores da ECA (Captopril) reduzem a excreção renal de Lítio com risco de elevação da litemia e toxicidade (descrito em bula). Monitorar litemia e função renal.'
+  },
+  {
+    match: ['eritromicina', 'sinvastatina'],
+    key: 'eritromicina_sinvastatina',
+    severity: 'critico' as const,
+    text: 'Eritromicina inibe potentemente o CYP3A4, elevando acentuadamente as concentrações plasmáticas de Sinvastatina com alto risco de miopatia grave e rabdomiólise (associação contraindicada em bula). Suspender a sinvastatina durante o tratamento com eritromicina ou trocar o antimicrobiano.'
+  },
+  {
+    match: ['eritromicina', 'amiodarona'],
+    key: 'eritromicina_amiodarona',
+    severity: 'critico' as const,
+    text: 'Eritromicina associada a Amiodarona: prolongamento aditivo do intervalo QTc com alto risco de arritmias ventriculares graves (Torsades de Pointes), descrito em bula. Evitar associação e considerar antimicrobiano alternativo.'
+  },
+  {
+    match: ['eritromicina', 'sotalol'],
+    key: 'eritromicina_sotalol',
+    severity: 'critico' as const,
+    text: 'Eritromicina associada a Sotalol: efeito sinérgico no prolongamento do intervalo QT com risco elevado de Torsades de Pointes (descrito em bula). Associação contraindicada.'
+  },
+  {
+    match: ['metilfenidato', 'lisdexanfetamina'],
+    key: 'duplicidade_psicoestimulante',
+    severity: 'critico' as const,
+    text: 'Duplicidade de psicoestimulantes do SNC (Metilfenidato + Lisdexanfetamina): risco aditivo de efeitos cardiovasculares (hipertensão, taquicardia, arritmias), insônia severa, agitação psicomotora e neurotoxicidade. Reavaliar a prescrição.'
   }
 ];
