@@ -8,6 +8,7 @@ interface PatientEvolutionTimelineProps {
   onRegister: (conduta: string, observacao: string) => Promise<void>;
   onEncerrarLeito: () => Promise<void>;
   onRefresh: () => void;
+  syncError?: string | null;
   isLoading?: boolean;
 }
 
@@ -15,7 +16,9 @@ export const PatientEvolutionTimeline: React.FC<PatientEvolutionTimelineProps> =
   entries,
   patientCtx,
   onRegister,
+  onEncerrarLeito,
   onRefresh,
+  syncError,
   isLoading,
 }) => {
   const [conduta, setConduta] = useState('');
@@ -74,8 +77,10 @@ ${latest.observacao || 'Sem observações adicionais'}
         <h2 className="font-mono text-[13px] font-bold uppercase tracking-[1.2px] text-[#627D98] m-0">
           Evolução do Paciente
         </h2>
-        <p className="text-xs italic text-[#627D98] mt-0.5">
-          Sincronizado com o Firebase
+        <p className={`text-xs italic mt-0.5 ${syncError ? 'text-amber-700' : 'text-[#627D98]'}`}>
+          {syncError
+            ? `Salvo só neste navegador (não sincronizou: ${syncError})`
+            : 'Sincronizado com o Firebase'}
         </p>
       </div>
 
@@ -165,6 +170,16 @@ ${latest.observacao || 'Sem observações adicionais'}
           className="w-full px-3 py-2 bg-white border border-[#D9E2EC] rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#0A7EA4] transition placeholder:text-slate-400 font-sans"
         />
       </div>
+
+      {patientCtx.leito && (
+        <button
+          type="button"
+          onClick={() => void onEncerrarLeito()}
+          className="w-full py-2 bg-white border border-[#D9E2EC] hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition cursor-pointer"
+        >
+          Encerrar leito (alta / próximo paciente)
+        </button>
+      )}
 
       {/* Big Action Button from Screenshot 1 */}
       <button

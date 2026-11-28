@@ -111,8 +111,8 @@ export default function App() {
           idade: 68,
           peso: 72,
           sexo: 'm',
-          creatinina: 1.4,
-          clcr: 49,
+          creatinina: 1.5,
+          clcr: 48,
           clcrManual: false,
           emVM: true,
           gestacaoLactacao: '',
@@ -134,7 +134,7 @@ export default function App() {
               'Ajuste Renal: Meropenem requer adequação posológica para ClCr < 50 mL/min.',
               'Monitorização: Vancomicina requer dosagem de nível sérico (vale sérico).'
             ],
-            textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 49 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
+            textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 48 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
             episodioId: 'ep_demo_04'
           }
         ]);
@@ -304,6 +304,8 @@ export default function App() {
   }, [patientCtx.setorId, patientCtx.leito]);
 
   // Register new evolution entry
+  const [syncError, setSyncError] = useState<string | null>(null);
+
   const handleRegisterEvolution = async (conduta: string, observacao: string) => {
     if (!patientCtx.setorId || !patientCtx.leito) {
       showToast('Selecione o setor e informe o leito.');
@@ -355,8 +357,10 @@ export default function App() {
     );
 
     if (ok) {
+      setSyncError(null);
       showToast('Evolução clínica registrada com sucesso.');
     } else {
+      setSyncError(crivoFirestore.lastError || 'falha ao sincronizar');
       showToast(`Salvo na sessão local (${crivoFirestore.lastError || 'sincronizado'})`);
     }
   };
@@ -438,8 +442,8 @@ export default function App() {
                 idade: 68,
                 peso: 72,
                 sexo: 'm',
-                creatinina: 1.4,
-                clcr: 49,
+                creatinina: 1.5,
+                clcr: 48,
                 clcrManual: false,
                 emVM: true,
                 gestacaoLactacao: '',
@@ -461,7 +465,7 @@ export default function App() {
                     'Ajuste Renal: Meropenem requer adequação posológica para ClCr < 50 mL/min.',
                     'Monitorização: Vancomicina requer dosagem de nível sérico (vale sérico).'
                   ],
-                  textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 49 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
+                  textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 48 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
                   episodioId: 'ep_demo_04'
                 }
               ]);
@@ -696,6 +700,7 @@ export default function App() {
                 showToast('Histórico atualizado.');
               }}
               isLoading={isLoadingEvolution}
+              syncError={syncError}
             />
           </div>
         )}
