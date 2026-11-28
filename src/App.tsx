@@ -104,40 +104,9 @@ export default function App() {
         setUser(demoUser);
         setViewMode('app');
         refreshSetores(demoUser);
-        setPatientCtx({
-          setorId: 'setor_uti_geral',
-          leito: '04',
-          pacienteIniciais: 'M.A.S.',
-          idade: 68,
-          peso: 72,
-          sexo: 'm',
-          creatinina: 1.5,
-          clcr: 48,
-          clcrManual: false,
-          emVM: true,
-          gestacaoLactacao: '',
-          dialise: '',
-          ctxNota: 'VM invasiva • Foco pulmonar',
-          indications: [],
-        });
-        setSelectedDrugIds(['meropenem', 'vancomicina']);
-        setDrugRoutes({ meropenem: 'IV', vancomicina: 'IV' });
-        setEvolutionEntries([
-          {
-            id: 'demo_evo_1',
-            dataIso: new Date().toISOString(),
-            dataHoraFormatada: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
-            autor: 'Farmacêutico Clínico (Demonstração)',
-            autorEmail: 'demo@crivo.hospital',
-            farmacos: ['Meropenem', 'Vancomicina'],
-            achados: [
-              'Ajuste Renal: Meropenem requer adequação posológica para ClCr < 50 mL/min.',
-              'Monitorização: Vancomicina requer dosagem de nível sérico (vale sérico).'
-            ],
-            textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 48 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
-            episodioId: 'ep_demo_04'
-          }
-        ]);
+        setPatientCtx(initialPatientCtx);
+        setSelectedDrugIds([]);
+        setEvolutionEntries([]);
         return;
       }
     } catch {
@@ -435,41 +404,10 @@ export default function App() {
             await refreshSetores(activeUser);
 
             if (activeUser.email?.includes('demo')) {
-              setPatientCtx({
-                setorId: 'setor_uti_geral',
-                leito: '04',
-                pacienteIniciais: 'M.A.S.',
-                idade: 68,
-                peso: 72,
-                sexo: 'm',
-                creatinina: 1.5,
-                clcr: 48,
-                clcrManual: false,
-                emVM: true,
-                gestacaoLactacao: '',
-                dialise: '',
-                ctxNota: 'VM invasiva • Foco pulmonar',
-                indications: [],
-              });
-              setSelectedDrugIds(['meropenem', 'vancomicina']);
-              setDrugRoutes({ meropenem: 'IV', vancomicina: 'IV' });
-              setEvolutionEntries([
-                {
-                  id: 'demo_evo_1',
-                  dataIso: new Date().toISOString(),
-                  dataHoraFormatada: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
-                  autor: 'Prof. Orientador (Demonstração)',
-                  autorEmail: 'orientador.demo@crivo.hospital',
-                  farmacos: ['Meropenem', 'Vancomicina'],
-                  achados: [
-                    'Ajuste Renal: Meropenem requer adequação posológica para ClCr < 50 mL/min.',
-                    'Monitorização: Vancomicina requer dosagem de nível sérico (vale sérico).'
-                  ],
-                  textoLivre: 'Paciente idoso em ventilação mecânica invasiva na UTI Geral (Leito 04). ClCr calculado em 48 mL/min. Recomendado ajuste posológico de Meropenem para 1g IV a cada 12h (conforme função renal) e monitorização rigorosa de vancomicinemia.',
-                  episodioId: 'ep_demo_04'
-                }
-              ]);
-              showToast('🎓 Modo Demonstração ativado! Cenário da UTI carregado.');
+              setPatientCtx(initialPatientCtx);
+              setSelectedDrugIds([]);
+              setEvolutionEntries([]);
+              showToast('Modo Demonstração ativado. Informe um paciente fictício para testar.');
             } else {
               setPatientCtx(initialPatientCtx);
               setEvolutionEntries([]);
@@ -532,7 +470,7 @@ export default function App() {
               <Sparkles className="w-3.5 h-3.5" />
             </span>
             <span className="text-[11px] sm:text-xs">
-              <strong className="text-teal-300 font-semibold">Modo Demonstração Ativo:</strong> Cenário clínico de UTI carregado para teste rápido. Todas as funções liberadas.
+              <strong className="text-teal-300 font-semibold">Modo Demonstração Ativo:</strong> Use apenas dados fictícios. Todas as funções liberadas.
             </span>
           </div>
           <div className="flex items-center gap-3 text-[11px] font-mono">
