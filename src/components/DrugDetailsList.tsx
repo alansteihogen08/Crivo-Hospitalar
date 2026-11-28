@@ -214,6 +214,15 @@ export const DrugDetailsList: React.FC<DrugDetailsListProps> = ({
                       AJUSTE DE DOSE POR CLEARANCE DE CREATININA (CLCR)
                     </h4>
 
+                    {renalInfo.nearBoundary && (
+                      <p className="mb-2 text-[11px] leading-snug text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 m-0">
+                        ClCr próximo do limite de {renalInfo.nearBoundary.boundary} mL/min. A faixa vizinha (
+                        {renalInfo.nearBoundary.neighbor.min}–
+                        {renalInfo.nearBoundary.neighbor.max >= 900 ? '+' : renalInfo.nearBoundary.neighbor.max})
+                        indica: {renalInfo.nearBoundary.neighbor.dose}.
+                      </p>
+                    )}
+
                     {/* 2-Column Table */}
                     <div className="border border-[#D9E2EC] rounded-lg overflow-hidden text-xs">
                       {/* Table Header */}

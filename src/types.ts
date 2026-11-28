@@ -59,6 +59,8 @@ export interface ClinicalFinding {
   findingCategory?: 'interacao' | 'renal' | 'dialise' | 'idade' | 'via' | 'npt' | 'monitorizacao';
 }
 
+export type PesoRef = 'real' | 'ideal' | 'ajustado';
+
 export interface PatientContext {
   setorId: string;
   leito: string;
@@ -69,6 +71,9 @@ export interface PatientContext {
   creatinina: number | null;
   clcr: number | null;
   clcrManual: boolean;
+  altura?: number | null;
+  pesoRef?: PesoRef;
+  creatininaInstavel?: boolean;
   emVM: boolean;
   ventilacaoMecanica?: boolean;
   emNPT?: boolean;

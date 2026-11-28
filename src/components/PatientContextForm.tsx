@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { PatientContext, SetorHospital } from '../types';
-import { calcCockcroftGault } from '../services/clinicalEngine';
+import React, { useEffect, useState } from 'react';
+import { PatientContext, PesoRef, SetorHospital } from '../types';
+import { calcCockcroftGault, pesoIdealKg, pesoParaClcr } from '../services/clinicalEngine';
 
 interface PatientContextFormProps {
   ctx: PatientContext;
@@ -17,30 +17,40 @@ export const PatientContextForm: React.FC<PatientContextFormProps> = ({
 }) => {
   const [isManualClcr, setIsManualClcr] = useState(ctx.clcrManual);
 
-  const handleNumericInput = (field: 'idade' | 'peso' | 'creatinina', value: string) => {
-    const num = value === '' ? null : Number(value);
-    const updated = { [field]: num };
+  // Mantém o modo manual sincronizado quando o formulário é reiniciado
+  useEffect(() => {
+    setIsManualClcr(ctx.clcrManual);
+  }, [ctx.clcrManual]);
 
-    if (!isManualClcr) {
-      const newIdade = field === 'idade' ? num : ctx.idade;
-      const newPeso = field === 'peso' ? num : ctx.peso;
-      const newCreat = field === 'creatinina' ? num : ctx.creatinina;
-      const newClcr = calcCockcroftGault(newIdade, newPeso, newCreat, ctx.sexo);
-      onChange({ ...updated, clcr: newClcr, clcrManual: false });
-    } else {
-      onChange(updated);
+  const pesoRef: PesoRef = ctx.pesoRef ?? 'real';
+
+  /** Aplica a mudança e recalcula o ClCr automático com os valores já mesclados. */
+  const applyChange = (changes: Partial<PatientContext>) => {
+    if (isManualClcr) {
+      onChange(changes);
+      return;
     }
+    const m = { ...ctx, ...changes };
+    const newClcr = calcCockcroftGault(m.idade, m.peso, m.creatinina, m.sexo, {
+      altura: m.altura,
+      pesoRef: m.pesoRef ?? 'real',
+    });
+    onChange({ ...changes, clcr: newClcr, clcrManual: false });
   };
 
-  const handleSexoChange = (sexo: 'm' | 'f') => {
-    const updated = { sexo };
-    if (!isManualClcr) {
-      const newClcr = calcCockcroftGault(ctx.idade, ctx.peso, ctx.creatinina, sexo);
-      onChange({ ...updated, clcr: newClcr, clcrManual: false });
-    } else {
-      onChange(updated);
-    }
+  const handleNumericInput = (field: 'idade' | 'peso' | 'creatinina' | 'altura', value: string) => {
+    applyChange({ [field]: value === '' ? null : Number(value) } as Partial<PatientContext>);
   };
+
+  const handleSexoChange = (sexo: 'm' | 'f') => applyChange({ sexo });
+
+  const handlePesoRefChange = (ref: PesoRef) => applyChange({ pesoRef: ref });
+
+  const ibw = pesoIdealKg(ctx.altura, ctx.sexo);
+  const pesoUsado = pesoParaClcr(ctx.peso, ctx.altura, ctx.sexo, pesoRef);
+  const imc =
+    ctx.peso && ctx.altura && ctx.altura >= 100 ? ctx.peso / Math.pow(ctx.altura / 100, 2) : null;
+  const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
   const handleManualClcrChange = (value: string) => {
     const num = value === '' ? null : Number(value);
@@ -232,6 +242,81 @@ export const PatientContextForm: React.FC<PatientContextFormProps> = ({
           )}
         </div>
       </div>
+
+      {/* Linha 4: Altura (opcional) + peso usado no cálculo + creatinina instável */}
+      <div className="grid grid-cols-12 gap-2">
+        <div className="col-span-4">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5 truncate">
+            Altura (cm)
+          </label>
+          <input
+            type="number"
+            min={100}
+            max={250}
+            value={ctx.altura ?? ''}
+            onChange={(e) => handleNumericInput('altura', e.target.value)}
+            placeholder="opcional"
+            className="w-full h-9 px-2.5 bg-white border border-[#D9E2EC] rounded-lg text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#0A7EA4] transition font-medium"
+          />
+        </div>
+
+        <div className="col-span-8">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5 truncate">
+            Peso usado no ClCr
+          </label>
+          <div className="h-9 flex items-center bg-slate-100 p-0.5 rounded-lg border border-[#D9E2EC]">
+            {(['real', 'ideal', 'ajustado'] as PesoRef[]).map((r) => {
+              const disabled = r !== 'real' && ibw === null;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => handlePesoRefChange(r)}
+                  title={disabled ? 'Informe altura e sexo para usar este peso' : undefined}
+                  className={`flex-1 h-full rounded-md text-xs font-bold transition flex items-center justify-center capitalize ${
+                    pesoRef === r && !disabled
+                      ? 'bg-[#0B1F3A] text-white shadow-xs'
+                      : disabled
+                      ? 'text-slate-300 cursor-not-allowed'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 cursor-pointer'
+                  }`}
+                >
+                  {r}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {!isManualClcr && pesoUsado && ctx.clcr !== null && (
+        <p className="text-[11px] text-slate-500 leading-snug m-0">
+          ClCr calculado com peso {pesoUsado.usado} ({fmt(pesoUsado.kg)} kg)
+          {ibw !== null ? ` · peso ideal ${fmt(ibw)} kg` : ''}
+          {imc !== null ? ` · IMC ${fmt(imc)}` : ''}.
+          {pesoRef !== pesoUsado.usado && ibw !== null ? ' O peso real é menor que o ideal, então foi mantido o peso real.' : ''}
+          {imc !== null && imc >= 30 && pesoUsado.usado === 'real'
+            ? ' Com IMC ≥ 30, o peso real pode superestimar o ClCr; considere o peso ajustado.'
+            : ''}
+        </p>
+      )}
+
+      <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={Boolean(ctx.creatininaInstavel)}
+          onChange={(e) => onChange({ creatininaInstavel: e.target.checked })}
+          className="accent-[#0A7EA4]"
+        />
+        Creatinina instável (lesão renal aguda ou em mudança)
+      </label>
+      {ctx.creatininaInstavel && (
+        <p className="text-[11px] leading-snug text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 m-0">
+          Com creatinina instável, o Cockcroft-Gault não é confiável e pode subestimar ou superestimar a função renal
+          real. Use as faixas de ajuste com cautela e reavalie com a creatinina do dia.
+        </p>
+      )}
     </section>
   );
 };

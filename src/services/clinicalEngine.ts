@@ -5,20 +5,48 @@ import {
   DoseStatus,
   Drug,
   PatientContext,
+  PesoRef,
   PrescriptionEntry,
   SeverityLevel
 } from '../types';
+
+/** Peso ideal (Devine), em kg. Para alturas até 152,4 cm usa o valor-base. */
+export function pesoIdealKg(alturaCm: number | null | undefined, sexo: 'm' | 'f' | ''): number | null {
+  if (!alturaCm || alturaCm < 100 || alturaCm > 250 || !sexo) return null;
+  const base = sexo === 'm' ? 50 : 45.5;
+  const polegadasAcima60 = Math.max(0, alturaCm / 2.54 - 60);
+  return Math.round((base + 2.3 * polegadasAcima60) * 10) / 10;
+}
+
+/** Peso usado no Cockcroft-Gault. Sem altura (ou sexo), ou com peso real menor que o ideal, usa o peso real. */
+export function pesoParaClcr(
+  peso: number | null,
+  altura: number | null | undefined,
+  sexo: 'm' | 'f' | '',
+  ref: PesoRef = 'real'
+): { kg: number; usado: PesoRef } | null {
+  if (peso === null || !peso) return null;
+  if (ref === 'real') return { kg: peso, usado: 'real' };
+  const ibw = pesoIdealKg(altura, sexo);
+  // Se o peso real é menor que o ideal, usa-se o peso real (não se aumenta o ClCr por peso estimado).
+  if (ibw === null || peso <= ibw) return { kg: peso, usado: 'real' };
+  if (ref === 'ideal') return { kg: ibw, usado: 'ideal' };
+  return { kg: Math.round((ibw + 0.4 * (peso - ibw)) * 10) / 10, usado: 'ajustado' };
+}
 
 export function calcCockcroftGault(
   idade: number | null,
   peso: number | null,
   creatinina: number | null,
-  sexo: 'm' | 'f' | ''
+  sexo: 'm' | 'f' | '',
+  opts?: { altura?: number | null; pesoRef?: PesoRef }
 ): number | null {
   if (idade === null || peso === null || creatinina === null || !creatinina || !sexo) {
     return null;
   }
-  let clcr = ((140 - idade) * peso) / (72 * creatinina);
+  const p = pesoParaClcr(peso, opts?.altura, sexo, opts?.pesoRef ?? 'real');
+  if (!p) return null;
+  let clcr = ((140 - idade) * p.kg) / (72 * creatinina);
   if (sexo === 'f') clcr *= 0.85;
   return Math.round(clcr * 10) / 10;
 }
@@ -593,6 +621,8 @@ export interface RenalAdjustmentResult {
   dialysisAdvice?: string;
   allRanges: { min: number; max: number; dose: string; note?: string }[];
   noAdjustmentMessage?: string;
+  /** ClCr perto do limite entre duas faixas: mostra a faixa vizinha. */
+  nearBoundary?: { boundary: number; neighbor: { min: number; max: number; dose: string; note?: string } };
 }
 
 export function getRenalAdjustmentForDrug(
@@ -667,13 +697,29 @@ export function getRenalAdjustmentForDrug(
     }
   }
 
+  let nearBoundary: RenalAdjustmentResult['nearBoundary'];
+  if (hasRenalSchedule && matchedRange && clcr !== null && !isNaN(clcr)) {
+    const below = allRanges.filter(r => r.max < matchedRange!.min).sort((a, b) => b.max - a.max)[0];
+    const above = allRanges.filter(r => r.min > matchedRange!.max).sort((a, b) => a.min - b.min)[0];
+    const candidates: { boundary: number; dist: number; neighbor: (typeof allRanges)[number] }[] = [];
+    if (below) candidates.push({ boundary: matchedRange.min, dist: clcr - matchedRange.min, neighbor: below });
+    if (above && matchedRange.max < 900) {
+      candidates.push({ boundary: matchedRange.max, dist: matchedRange.max - clcr, neighbor: above });
+    }
+    const near = candidates
+      .filter(c => c.dist >= 0 && c.dist <= Math.max(2, c.boundary * 0.1))
+      .sort((a, b) => a.dist - b.dist)[0];
+    if (near) nearBoundary = { boundary: near.boundary, neighbor: near.neighbor };
+  }
+
   return {
     hasRenalSchedule,
     requiresAdjustment,
     matchedRange,
     dialysisAdvice,
     allRanges: hasRenalSchedule ? allRanges : [],
-    noAdjustmentMessage
+    noAdjustmentMessage,
+    nearBoundary
   };
 }
 
@@ -790,7 +836,13 @@ export function evaluateDose(
   }
 
   const recTxt = rec.min === rec.max ? `${rec.min}h` : `${rec.min}–${rec.max}h`;
-  const noteTxt = renal.matchedRange.note ? ` Nota da base: ${renal.matchedRange.note}` : '';
+  const nb = renal.nearBoundary;
+  const nbTxt = nb
+    ? ` ClCr próximo do limite de ${nb.boundary} mL/min: a faixa vizinha (${nb.neighbor.min}–${
+        nb.neighbor.max >= 900 ? '+' : nb.neighbor.max
+      }) indica ${nb.neighbor.dose}.`
+    : '';
+  const noteTxt = (renal.matchedRange.note ? ` Nota da base: ${renal.matchedRange.note}` : '') + nbTxt;
   if (entry.intervalH < rec.min) {
     return {
       level: 'rever',
