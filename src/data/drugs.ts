@@ -2304,6 +2304,12 @@ export const SPECIFIC_RULES = [
     text: 'Interação bidirecional: valproato inibe o metabolismo da fenitoína (aumenta fração livre); fenitoína induz o metabolismo do valproato (reduz nível). Monitorar níveis séricos de ambos.'
   },
   {
+    match: ['fenobarbital', 'acido_valproico'],
+    key: 'fenobarbital_valproico',
+    severity: 'atencao' as const,
+    text: 'Interação bidirecional: fenobarbital induz o metabolismo do valproato (reduz o nível sérico) e o valproato inibe o metabolismo do fenobarbital (aumenta o nível, com risco de sedação excessiva). Monitorar níveis séricos de ambos e o nível de consciência. Conferir a fonte oficial antes de validar a regra.'
+  },
+  {
     match: ['fenitoina', 'fenobarbital'],
     key: 'fenitoina_fenobarbital',
     severity: 'atencao' as const,
