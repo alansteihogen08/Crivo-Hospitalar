@@ -13,9 +13,11 @@
     --crivo-green: #1A6B4A;
   }
 
+  /* overflow-x: clip evita rolagem horizontal sem criar contêiner de rolagem,
+     o que permitiria position: sticky (cabeçalho e resumo de alertas) funcionar. */
   html, body {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {

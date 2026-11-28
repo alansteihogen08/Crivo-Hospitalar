@@ -25,7 +25,7 @@ export const AlertSummary: React.FC<AlertSummaryProps> = ({ findings, doseStatus
 
   return (
     <div
-      className="sticky top-2 z-20 bg-white/95 backdrop-blur rounded-xl border border-[#D9E2EC] px-3.5 py-2.5 shadow-xs flex flex-wrap items-center gap-2"
+      className="sticky top-[3.75rem] z-20 bg-white/95 backdrop-blur rounded-xl border border-[#D9E2EC] px-3.5 py-2.5 shadow-xs flex flex-wrap items-center gap-2"
       role="status"
       aria-live="polite"
     >

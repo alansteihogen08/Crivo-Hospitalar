@@ -227,7 +227,7 @@ export const DrugSelector: React.FC<DrugSelectorProps> = ({
             return (
               <div
                 key={id}
-                className="flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-50/80 hover:bg-slate-50 border border-[#D9E2EC] rounded-xl transition shadow-2xs"
+                className="relative flex flex-wrap items-center justify-between gap-3 p-3 pr-10 bg-slate-50/80 hover:bg-slate-50 border border-[#D9E2EC] rounded-xl transition shadow-2xs"
               >
                 {/* Nome do medicamento */}
                 <div className="flex items-center gap-2 min-w-[160px]">
@@ -302,7 +302,7 @@ export const DrugSelector: React.FC<DrugSelectorProps> = ({
                 <button
                   type="button"
                   onClick={() => onRemoveDrug(id)}
-                  className="text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition cursor-pointer ml-auto"
+                  className="absolute top-2.5 right-2.5 text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition cursor-pointer"
                   title={`Remover ${drug.name}`}
                 >
                   <X className="w-4 h-4" />

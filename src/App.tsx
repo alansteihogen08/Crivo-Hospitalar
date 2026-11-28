@@ -498,7 +498,7 @@ export default function App() {
 
   // Otherwise, render the Clinical Workspace ("Engineering")
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans w-full max-w-full overflow-x-clip">
       {/* App Header */}
       <Header
         user={user}
@@ -608,7 +608,7 @@ export default function App() {
       </nav>
 
       {/* Main Content Area - max-w-[720px] to match original screenshot proportions */}
-      <main className="flex-1 max-w-[720px] w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-[720px] lg:max-w-6xl w-full mx-auto px-4 py-6">
         {/* TAB 1: TRIAGEM E EVOLUÇÃO */}
         {activeTab === 'triagem' && (
           <div className="space-y-4">
@@ -619,6 +619,8 @@ export default function App() {
               hasDrugs={selectedDrugIds.length > 0}
             />
 
+            <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-4 lg:items-start">
+              <div className="space-y-4">
             {/* Card 1: Contexto e Setor */}
             <PatientContextForm
               ctx={patientCtx}
@@ -650,7 +652,9 @@ export default function App() {
               onRouteChange={handleRouteChange}
               doseStatuses={doseStatuses}
             />
+              </div>
 
+              <div className="space-y-4 lg:sticky lg:top-[7.5rem] lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
             {/* Alertas de Segurança & Interações (Após os cards dos medicamentos) */}
             <SafetyAlerts
               findings={currentFindings}
@@ -662,6 +666,8 @@ export default function App() {
               selectedDrugIds={selectedDrugIds}
               patientCtx={patientCtx}
             />
+              </div>
+            </div>
 
             {/* Clear Form Button from Screenshot 1 */}
             <button
