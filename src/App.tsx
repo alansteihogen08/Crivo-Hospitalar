@@ -18,14 +18,24 @@ import { DrugSelector } from './components/DrugSelector';
 import { DrugDetailsList } from './components/DrugDetailsList';
 import { ChecklistClinico } from './components/ChecklistClinico';
 import { SafetyAlerts } from './components/SafetyAlerts';
+import { AlertSummary } from './components/AlertSummary';
 import { PatientEvolutionTimeline } from './components/PatientEvolutionTimeline';
 import { SectorAuditView } from './components/SectorAuditView';
 import { SectorManagerView } from './components/SectorManagerView';
 import { DrugCatalogModal } from './components/DrugCatalogModal';
 import { LogoCustomizerModal } from './components/LogoCustomizerModal';
-import { PatientContext, SetorHospital, EvolucaoEntry, ClinicalFinding, ClinicalUser, AdminRoute } from './types';
+import {
+  PatientContext,
+  SetorHospital,
+  EvolucaoEntry,
+  ClinicalFinding,
+  ClinicalUser,
+  AdminRoute,
+  PrescriptionEntry,
+  DoseStatus
+} from './types';
 import { clinicalAuth } from './services/clinicalAuth';
-import { computeFindings } from './services/clinicalEngine';
+import { computeFindings, evaluateDose } from './services/clinicalEngine';
 import { DRUGS } from './data/drugs';
 
 type ActiveTab = 'triagem' | 'consulta' | 'setores';
@@ -62,6 +72,7 @@ export default function App() {
   const [patientCtx, setPatientCtx] = useState<PatientContext>(initialPatientCtx);
   const [selectedDrugIds, setSelectedDrugIds] = useState<string[]>([]);
   const [drugRoutes, setDrugRoutes] = useState<Record<string, AdminRoute>>({});
+  const [prescriptions, setPrescriptions] = useState<Record<string, PrescriptionEntry>>({});
   const [evolutionEntries, setEvolutionEntries] = useState<EvolucaoEntry[]>([]);
 
   // UI state
@@ -224,9 +235,27 @@ export default function App() {
     return computeFindings(selectedDrugIds, patientCtx, drugRoutes);
   }, [selectedDrugIds, patientCtx, drugRoutes]);
 
+  // Comparação da dose prescrita com a base (dose máxima e intervalo da faixa renal)
+  const doseStatuses = useMemo<Record<string, DoseStatus | null>>(() => {
+    const result: Record<string, DoseStatus | null> = {};
+    for (const id of selectedDrugIds) {
+      const drug = DRUGS[id];
+      result[id] = drug ? evaluateDose(drug, prescriptions[id], patientCtx.clcr) : null;
+    }
+    return result;
+  }, [selectedDrugIds, prescriptions, patientCtx.clcr]);
+
+  const handlePrescriptionChange = (id: string, entry: Partial<PrescriptionEntry>) => {
+    setPrescriptions((prev) => ({
+      ...prev,
+      [id]: { dose: null, unit: 'mg', intervalH: null, ...prev[id], ...entry }
+    }));
+  };
+
   const handleAddDrug = (id: string) => {
     if (!selectedDrugIds.includes(id)) {
       setSelectedDrugIds((prev) => [...prev, id]);
+      setPrescriptions((prev) => ({ ...prev, [id]: { dose: null, unit: 'mg', intervalH: null } }));
       const defaultR = DRUGS[id]?.defaultRoute || 'VO';
       setDrugRoutes((prev) => ({ ...prev, [id]: defaultR }));
     }
@@ -239,11 +268,17 @@ export default function App() {
       delete copy[id];
       return copy;
     });
+    setPrescriptions((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
   };
 
   const handleClearAllDrugs = () => {
     setSelectedDrugIds([]);
     setDrugRoutes({});
+    setPrescriptions({});
   };
 
   const handleRouteChange = (id: string, newRoute: AdminRoute) => {
@@ -277,9 +312,22 @@ export default function App() {
 
     const setorNome = currentSetorObj ? currentSetorObj.nome : '';
     const achadoStr = currentFindings.map((f) => f.drugs).join(' | ');
-    const sugestaoStr = currentFindings.map((f) => f.text).join('\n\n');
+    const doseNotes = selectedDrugIds
+      .map((id) => ({ id, st: doseStatuses[id] }))
+      .filter((x) => x.st && (x.st.level === 'rever' || x.st.level === 'conferir'))
+      .map((x) => `${DRUGS[x.id]?.name}: ${x.st!.label}. ${x.st!.detail}`);
+    const sugestaoStr = [...currentFindings.map((f) => f.text), ...doseNotes].join('\n\n');
     const severidade = currentFindings.length ? currentFindings[0].severity : 'informativo';
-    const medicamentos = selectedDrugIds.map((id) => DRUGS[id]?.name).filter(Boolean);
+    const medicamentos = selectedDrugIds
+      .map((id) => {
+        const name = DRUGS[id]?.name;
+        if (!name) return null;
+        const p = prescriptions[id];
+        if (!p || p.dose === null || p.intervalH === null) return name;
+        const freq = p.intervalH === 0 ? 'infusão contínua' : `${p.intervalH}/${p.intervalH}h`;
+        return `${name} ${p.dose} ${p.unit} ${freq}`;
+      })
+      .filter((m): m is string => Boolean(m));
 
     const newEntry: EvolucaoEntry = {
       id: `${Date.now()}`,
@@ -349,6 +397,7 @@ export default function App() {
     setPatientCtx(initialPatientCtx);
     setSelectedDrugIds([]);
     setDrugRoutes({});
+    setPrescriptions({});
     setEvolutionEntries([]);
     showToast('Formulário de triagem reiniciado.');
   };
@@ -563,6 +612,13 @@ export default function App() {
         {/* TAB 1: TRIAGEM E EVOLUÇÃO */}
         {activeTab === 'triagem' && (
           <div className="space-y-4">
+            {/* Resumo fixo: alertas críticos e doses a rever antes de qualquer rolagem */}
+            <AlertSummary
+              findings={currentFindings}
+              doseStatuses={doseStatuses}
+              hasDrugs={selectedDrugIds.length > 0}
+            />
+
             {/* Card 1: Contexto e Setor */}
             <PatientContextForm
               ctx={patientCtx}
@@ -581,6 +637,9 @@ export default function App() {
               onRemoveDrug={handleRemoveDrug}
               onClearAll={handleClearAllDrugs}
               onRouteChange={handleRouteChange}
+              prescriptions={prescriptions}
+              doseStatuses={doseStatuses}
+              onPrescriptionChange={handlePrescriptionChange}
             />
 
             {/* Cards dos Medicamentos com Ajuste Renal / Posologias */}
@@ -589,6 +648,7 @@ export default function App() {
               drugRoutes={drugRoutes}
               patientCtx={patientCtx}
               onRouteChange={handleRouteChange}
+              doseStatuses={doseStatuses}
             />
 
             {/* Alertas de Segurança & Interações (Após os cards dos medicamentos) */}

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, X, AlertCircle, Info, Lock } from 'lucide-react';
 import { DRUGS } from '../data/drugs';
-import { AdminRoute, ClinicalFinding, PatientContext } from '../types';
+import { AdminRoute, ClinicalFinding, DoseStatus, DoseUnit, PatientContext, PrescriptionEntry } from '../types';
 import { previewBadgeForDrug } from '../services/clinicalEngine';
 import { getAvailableRoutesForDrug, ROUTE_METADATA, getRouteNote } from '../data/drugRoutes';
 
@@ -14,7 +14,28 @@ interface DrugSelectorProps {
   onRemoveDrug: (drugId: string) => void;
   onClearAll: () => void;
   onRouteChange?: (drugId: string, newRoute: AdminRoute) => void;
+  prescriptions?: Record<string, PrescriptionEntry>;
+  doseStatuses?: Record<string, DoseStatus | null>;
+  onPrescriptionChange?: (drugId: string, entry: Partial<PrescriptionEntry>) => void;
 }
+
+const FREQUENCIES: { value: number; label: string }[] = [
+  { value: 24, label: '1x/dia (24/24h)' },
+  { value: 12, label: '12/12h' },
+  { value: 8, label: '8/8h' },
+  { value: 6, label: '6/6h' },
+  { value: 4, label: '4/4h' },
+  { value: 48, label: '48/48h' },
+  { value: 72, label: '72/72h' },
+  { value: 0, label: 'Infusão contínua' },
+];
+
+const STATUS_STYLE: Record<string, string> = {
+  rever: 'bg-rose-100 text-rose-800 border-rose-200',
+  conferir: 'bg-amber-100 text-amber-800 border-amber-200',
+  conforme: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  sem_comparacao: 'bg-slate-100 text-slate-600 border-slate-200',
+};
 
 export const DrugSelector: React.FC<DrugSelectorProps> = ({
   selectedDrugIds,
@@ -25,6 +46,9 @@ export const DrugSelector: React.FC<DrugSelectorProps> = ({
   onRemoveDrug,
   onClearAll,
   onRouteChange,
+  prescriptions = {},
+  doseStatuses = {},
+  onPrescriptionChange,
 }) => {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -70,7 +94,7 @@ export const DrugSelector: React.FC<DrugSelectorProps> = ({
             Medicamentos da Prescrição
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Selecione o fármaco e ajuste a via de administração para checagem de interações com dieta e NPT.
+            Selecione o fármaco, informe dose e frequência e ajuste a via de administração.
           </p>
         </div>
         {selectedDrugIds.length > 0 && (
@@ -283,6 +307,69 @@ export const DrugSelector: React.FC<DrugSelectorProps> = ({
                 >
                   <X className="w-4 h-4" />
                 </button>
+
+                {/* Dose e frequência prescritas */}
+                <div className="basis-full flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70">
+                  <span className="text-[11px] font-mono text-slate-500 font-medium">Dose:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    inputMode="decimal"
+                    aria-label={`Dose de ${drug.name}`}
+                    value={prescriptions[id]?.dose ?? ''}
+                    onChange={(e) =>
+                      onPrescriptionChange?.(id, {
+                        dose: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    placeholder="ex: 1"
+                    className="w-20 h-8 px-2 bg-white border border-[#D9E2EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#0A7EA4]"
+                  />
+                  <select
+                    aria-label={`Unidade da dose de ${drug.name}`}
+                    value={prescriptions[id]?.unit ?? 'mg'}
+                    onChange={(e) => onPrescriptionChange?.(id, { unit: e.target.value as DoseUnit })}
+                    className="h-8 px-1.5 bg-white border border-[#D9E2EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#0A7EA4]"
+                  >
+                    <option value="mg">mg</option>
+                    <option value="g">g</option>
+                    <option value="mcg">mcg</option>
+                    <option value="UI">UI</option>
+                  </select>
+                  <select
+                    aria-label={`Frequência de ${drug.name}`}
+                    value={prescriptions[id]?.intervalH ?? ''}
+                    onChange={(e) =>
+                      onPrescriptionChange?.(id, {
+                        intervalH: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    className="h-8 px-1.5 bg-white border border-[#D9E2EC] rounded-lg text-xs font-mono focus:outline-none focus:border-[#0A7EA4]"
+                  >
+                    <option value="">Frequência...</option>
+                    {FREQUENCIES.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  {doseStatuses[id] && (
+                    <span
+                      className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded border ${
+                        STATUS_STYLE[doseStatuses[id]!.level]
+                      }`}
+                      title={doseStatuses[id]!.detail}
+                    >
+                      {doseStatuses[id]!.label}
+                    </span>
+                  )}
+                  {doseStatuses[id] && (
+                    <p className="basis-full text-[11px] text-slate-600 leading-snug m-0">
+                      {doseStatuses[id]!.detail}
+                    </p>
+                  )}
+                </div>
               </div>
             );
           })}

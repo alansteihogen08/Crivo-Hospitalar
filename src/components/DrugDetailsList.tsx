@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, AlertTriangle, ShieldAlert, Lock, Zap } from 'lucide-react';
 import { DRUGS } from '../data/drugs';
-import { AdminRoute, PatientContext } from '../types';
+import { AdminRoute, DoseStatus, PatientContext } from '../types';
 import { getRenalAdjustmentForDrug } from '../services/clinicalEngine';
 import { getAvailableRoutesForDrug, ROUTE_METADATA, getRouteNote } from '../data/drugRoutes';
 
@@ -10,6 +10,7 @@ interface DrugDetailsListProps {
   drugRoutes?: Record<string, AdminRoute>;
   patientCtx: PatientContext;
   onRouteChange?: (id: string, route: AdminRoute) => void;
+  doseStatuses?: Record<string, DoseStatus | null>;
 }
 
 export const DrugDetailsList: React.FC<DrugDetailsListProps> = ({
@@ -17,14 +18,18 @@ export const DrugDetailsList: React.FC<DrugDetailsListProps> = ({
   drugRoutes = {},
   patientCtx,
   onRouteChange,
+  doseStatuses = {},
 }) => {
   // Default: first drug or all open, or toggle individually
+  // Cards começam recolhidos, exceto quando a dose prescrita pede revisão.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   if (selectedDrugIds.length === 0) return null;
 
+  const defaultCollapsed = (id: string) => doseStatuses[id]?.level !== 'rever';
+
   const toggleCollapse = (id: string) => {
-    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+    setCollapsed((prev) => ({ ...prev, [id]: !(prev[id] ?? defaultCollapsed(id)) }));
   };
 
   return (
@@ -33,7 +38,7 @@ export const DrugDetailsList: React.FC<DrugDetailsListProps> = ({
         const drug = DRUGS[id];
         if (!drug) return null;
 
-        const isCollapsed = collapsed[id] === true;
+        const isCollapsed = collapsed[id] ?? defaultCollapsed(id);
         const renalInfo = getRenalAdjustmentForDrug(drug, patientCtx.clcr, patientCtx.dialise);
         const isNefrotoxico =
           drug.tags.includes('nefrotoxico') || drug.tags.includes('nefrotoxico_alto');
@@ -94,6 +99,23 @@ export const DrugDetailsList: React.FC<DrugDetailsListProps> = ({
                 ) : (
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
                     Sem ajuste renal
+                  </span>
+                )}
+
+                {doseStatuses[id] && (
+                  <span
+                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded border ${
+                      doseStatuses[id]!.level === 'rever'
+                        ? 'bg-rose-100 text-rose-800 border-rose-200'
+                        : doseStatuses[id]!.level === 'conferir'
+                        ? 'bg-amber-100 text-amber-800 border-amber-200'
+                        : doseStatuses[id]!.level === 'conforme'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}
+                    title={doseStatuses[id]!.detail}
+                  >
+                    {doseStatuses[id]!.label}
                   </span>
                 )}
 

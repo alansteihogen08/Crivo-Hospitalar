@@ -1,5 +1,13 @@
 import { DRUGS, SPECIFIC_RULES, CONTEXT_MODIFIERS, INDICATIONS } from '../data/drugs';
-import { AdminRoute, ClinicalFinding, Drug, PatientContext, SeverityLevel } from '../types';
+import {
+  AdminRoute,
+  ClinicalFinding,
+  DoseStatus,
+  Drug,
+  PatientContext,
+  PrescriptionEntry,
+  SeverityLevel
+} from '../types';
 
 export function calcCockcroftGault(
   idade: number | null,
@@ -692,5 +700,114 @@ export function previewBadgeForDrug(
   return {
     hasNewAlert: true,
     severity: hasCritico ? 'critico' : 'atencao'
+  };
+}
+
+const UNIT_TO_MG: Record<string, number> = { mg: 1, g: 1000, mcg: 0.001 };
+
+function parseNumber(txt: string): number {
+  return Number(txt.replace(',', '.'));
+}
+
+/** Intervalo (em horas) sugerido pelo texto de uma faixa renal, ex.: "a cada 12 horas" ou "a cada 8-12h". */
+export function parseIntervalHours(text: string): { min: number; max: number } | null {
+  const m = (text || '').match(/a cada\s+(\d+)(?:\s*(?:-|a)\s*(\d+))?\s*h/i);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = m[2] ? Number(m[2]) : a;
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+
+/** Dose diária máxima em mg, apenas quando a base traz um valor simples ("6g/dia"). */
+export function parseMaxDailyMg(value: string | undefined): number | null {
+  const m = (value || '').trim().match(/^(\d+(?:[.,]\d+)?)\s*(mg|g)\s*\/\s*dia$/i);
+  if (!m) return null;
+  return parseNumber(m[1]) * UNIT_TO_MG[m[2].toLowerCase()];
+}
+
+/**
+ * Compara a dose prescrita com a base: dose diária máxima e intervalo sugerido pela faixa renal.
+ * É uma comparação por texto da base, não substitui a conferência com a bula: o resultado
+ * sempre explica o que foi comparado. Retorna null enquanto dose e frequência não forem informadas.
+ */
+export function evaluateDose(
+  drug: Drug,
+  entry: PrescriptionEntry | undefined,
+  clcr: number | null
+): DoseStatus | null {
+  if (!entry || entry.dose === null || entry.dose <= 0 || entry.intervalH === null) return null;
+
+  const isContinuous = entry.intervalH === 0;
+  const dosesPerDay = isContinuous ? null : 24 / entry.intervalH;
+  const factor = UNIT_TO_MG[entry.unit];
+  const dailyMg = factor !== undefined && dosesPerDay !== null ? entry.dose * factor * dosesPerDay : null;
+
+  const maxMg = parseMaxDailyMg(drug.maxDose?.value);
+  if (dailyMg !== null && maxMg !== null && dailyMg > maxMg + 1e-9) {
+    return {
+      level: 'rever',
+      label: 'Acima da dose máxima',
+      detail: `Prescrito ${Math.round(dailyMg * 10) / 10} mg/dia; máximo na base: ${drug.maxDose?.value}${
+        drug.maxDose?.note ? ` (${drug.maxDose.note})` : ''
+      }.`
+    };
+  }
+
+  const renal = getRenalAdjustmentForDrug(drug, clcr, '');
+  if (!renal.hasRenalSchedule) {
+    return {
+      level: 'sem_comparacao',
+      label: 'Sem ajuste renal na base',
+      detail: renal.noAdjustmentMessage || 'A base não traz esquema de ajuste renal para este fármaco.'
+    };
+  }
+  if (clcr === null || isNaN(clcr)) {
+    return {
+      level: 'sem_comparacao',
+      label: 'Informe o ClCr',
+      detail: 'Este fármaco tem esquema de ajuste renal, mas o ClCr do paciente não foi informado.'
+    };
+  }
+  if (isContinuous || !renal.matchedRange) {
+    return {
+      level: 'sem_comparacao',
+      label: 'Sem comparação automática',
+      detail: 'Confira a faixa renal no card do medicamento.'
+    };
+  }
+
+  const rec = parseIntervalHours(renal.matchedRange.dose);
+  const faixa =
+    renal.matchedRange.max >= 900
+      ? `≥ ${renal.matchedRange.min} mL/min`
+      : `${renal.matchedRange.min}–${renal.matchedRange.max} mL/min`;
+  if (!rec) {
+    return {
+      level: 'sem_comparacao',
+      label: 'Sem comparação automática',
+      detail: `Faixa ${faixa}: ${renal.matchedRange.dose}. A base não traz intervalo em horas para comparar.`
+    };
+  }
+
+  const recTxt = rec.min === rec.max ? `${rec.min}h` : `${rec.min}–${rec.max}h`;
+  const noteTxt = renal.matchedRange.note ? ` Nota da base: ${renal.matchedRange.note}` : '';
+  if (entry.intervalH < rec.min) {
+    return {
+      level: 'rever',
+      label: 'Rever intervalo',
+      detail: `Faixa ${faixa} sugere a cada ${recTxt} (${renal.matchedRange.dose}); prescrito a cada ${entry.intervalH}h.${noteTxt}`
+    };
+  }
+  if (entry.intervalH > rec.max) {
+    return {
+      level: 'conferir',
+      label: 'Intervalo maior que o sugerido',
+      detail: `Faixa ${faixa} sugere a cada ${recTxt} (${renal.matchedRange.dose}); prescrito a cada ${entry.intervalH}h. Confirme o esquema na fonte.${noteTxt}`
+    };
+  }
+  return {
+    level: 'conforme',
+    label: 'Intervalo conforme a faixa',
+    detail: `Faixa ${faixa}: ${renal.matchedRange.dose}. Somente o intervalo foi comparado; confira também a dose.${noteTxt}`
   };
 }

@@ -120,3 +120,20 @@ export interface ClinicalUser {
   displayName: string | null;
   photoURL?: string | null;
 }
+
+export type DoseUnit = 'mg' | 'g' | 'mcg' | 'UI';
+
+/** Dose e frequência prescritas para um fármaco. intervalH = 0 indica infusão contínua. */
+export interface PrescriptionEntry {
+  dose: number | null;
+  unit: DoseUnit;
+  intervalH: number | null;
+}
+
+export type DoseStatusLevel = 'rever' | 'conferir' | 'conforme' | 'sem_comparacao';
+
+export interface DoseStatus {
+  level: DoseStatusLevel;
+  label: string;
+  detail: string;
+}
