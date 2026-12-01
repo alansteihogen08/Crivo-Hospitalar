@@ -242,11 +242,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
               <div className="mt-1 text-left">
                 <button
                   type="button"
-                  onClick={() =>
-                    setInfoNotice(
-                      'Para redefinir sua senha, solicite o link de recuperação ao administrador do plantão.'
-                    )
-                  }
+                  onClick={async () => {
+                    const r = await clinicalAuth.sendPasswordReset(email);
+                    if (r.ok) {
+                      setErrorMsg('');
+                      setInfoNotice(
+                        'Se esse e-mail tiver cadastro, enviamos o link para redefinir a senha. Confira também a caixa de spam.'
+                      );
+                    } else {
+                      setInfoNotice(r.error || 'Não foi possível enviar o link agora.');
+                    }
+                  }}
                   className="text-xs text-[#1e204d] hover:underline font-medium cursor-pointer"
                 >
                   Esqueci minha senha

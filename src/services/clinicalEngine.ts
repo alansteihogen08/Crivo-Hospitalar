@@ -598,7 +598,18 @@ export function computeFindings(
   const routeFindings = runRouteAndDietRules(selectedIds, resolvedRoutes);
   const nptFindings = runNptIncompatibilityRules(selectedIds, ctx, resolvedRoutes);
 
-  let findings = [...specific, ...generic, ...routeFindings, ...nptFindings];
+  const gestFindings: ClinicalFinding[] = [];
+  if (ctx.gestacaoLactacao && selectedIds.length > 0) {
+    const quem = ctx.gestacaoLactacao === 'gestante' ? 'Gestação' : 'Lactação';
+    gestFindings.push({
+      key: 'gestacao_lactacao',
+      severity: 'informativo',
+      drugs: `${quem} informada`,
+      text: `${quem} informada no contexto. O Crivo ainda não tem base validada de risco para gestação/lactação: confira a seção de gravidez e lactação da bula de cada medicamento antes de validar a prescrição.`
+    });
+  }
+
+  let findings = [...specific, ...generic, ...routeFindings, ...nptFindings, ...gestFindings];
   findings = applyContextModifiers(findings, ctx.indications);
 
   // Deduplicação de segurança: caso surjam alertas idênticos para a mesma regra e mesmos fármacos
@@ -779,7 +790,8 @@ export function parseMaxDailyMg(value: string | undefined): number | null {
 export function evaluateDose(
   drug: Drug,
   entry: PrescriptionEntry | undefined,
-  clcr: number | null
+  clcr: number | null,
+  dialise: string = ''
 ): DoseStatus | null {
   if (!entry || entry.dose === null || entry.dose <= 0 || entry.intervalH === null) return null;
 
@@ -796,6 +808,15 @@ export function evaluateDose(
       detail: `Prescrito ${Math.round(dailyMg * 10) / 10} mg/dia; máximo na base: ${drug.maxDose?.value}${
         drug.maxDose?.note ? ` (${drug.maxDose.note})` : ''
       }.`
+    };
+  }
+
+  if (dialise) {
+    return {
+      level: 'sem_comparacao',
+      label: 'Paciente em diálise',
+      detail:
+        'As faixas por ClCr não se aplicam a quem está em diálise. Confira a conduta da modalidade no card do fármaco.'
     };
   }
 

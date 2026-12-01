@@ -96,6 +96,12 @@ export interface EvolucaoEntry {
   iniciais: string;
   idade?: string | number;
   clcr?: string | number;
+  /** Quem registrou a evolução (preenchido nas evoluções novas). */
+  autorUid?: string;
+  autorEmail?: string;
+  autorNome?: string;
+  /** Resumo do contexto clínico informado no momento do registro. */
+  contexto?: string;
 }
 
 export interface SetorHospital {

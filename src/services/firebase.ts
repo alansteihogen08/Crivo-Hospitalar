@@ -1,12 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  User
-} from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import {
   getFirestore,
   doc,
@@ -31,17 +24,10 @@ export const db = (firebaseAppletConfig as any).firestoreDatabaseId
   ? getFirestore(app, (firebaseAppletConfig as any).firestoreDatabaseId)
   : getFirestore(app);
 
-// User-scoped storage helpers
-const LOCAL_EVOLUCOES_KEY = 'crivo_local_evolucoes';
+/** Uid do modo demonstração: roda só no navegador, sem nuvem. */
+export const DEMO_UID = 'demo_user';
 
-// Purge legacy shared key if present to prevent cross-account contamination
-try {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    window.localStorage.removeItem('crivo_local_setores');
-  }
-} catch {
-  // ignore
-}
+const LOCAL_EVOLUCOES_KEY = 'crivo_local_evolucoes';
 
 function getUserLocalSetoresKey(email: string): string {
   const clean = (email || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '_');
@@ -51,8 +37,7 @@ function getUserLocalSetoresKey(email: string): string {
 function getLocalSetores(email?: string): SetorHospital[] {
   if (!email) return [];
   try {
-    const key = getUserLocalSetoresKey(email);
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(getUserLocalSetoresKey(email));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -62,8 +47,7 @@ function getLocalSetores(email?: string): SetorHospital[] {
 function saveLocalSetores(email: string, setores: SetorHospital[]) {
   if (!email) return;
   try {
-    const key = getUserLocalSetoresKey(email);
-    localStorage.setItem(key, JSON.stringify(setores));
+    localStorage.setItem(getUserLocalSetoresKey(email), JSON.stringify(setores));
   } catch (e) {
     console.warn('LocalStorage error:', e);
   }
@@ -86,11 +70,25 @@ function saveLocalEvolucoes(key: string, entries: EvolucaoEntry[]) {
   }
 }
 
+function mergeEntries(...lists: EvolucaoEntry[][]): EvolucaoEntry[] {
+  const byId = new Map<string, EvolucaoEntry>();
+  lists.flat().forEach((e) => {
+    if (e && e.id && !byId.has(e.id)) byId.set(e.id, e);
+  });
+  return [...byId.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+
 export const crivoFirestore = {
   lastError: '',
 
   setError(error: any) {
-    this.lastError = error?.message || 'Falha de comunicação com o servidor.';
+    const code = error?.code as string | undefined;
+    if (code === 'permission-denied') {
+      this.lastError =
+        'Sem permissão no servidor. Confirme o login e, se o e-mail for de cadastro novo, verifique-o pela mensagem enviada.';
+    } else {
+      this.lastError = error?.message || 'Falha de comunicação com o servidor.';
+    }
     console.warn('Firestore notice:', error);
   },
 
@@ -107,122 +105,114 @@ export const crivoFirestore = {
     return episodio ? `${base}__${episodio}` : base;
   },
 
-  async getEpisodioAtivo(setorId: string, leito: string): Promise<string> {
-    try {
-      const ref = doc(db, "leitos_ativos", `${setorId}_${this.slugLeito(leito)}`);
-      const snap = await getDoc(ref);
-      return snap.exists() ? (snap.data().episodioAtual || '') : '';
-    } catch (e) {
-      const localEp = localStorage.getItem(`crivo_ep_${setorId}_${this.slugLeito(leito)}`);
-      return localEp || '';
-    }
-  },
-
-  getActiveUser(providedUser?: any): { uid: string; email: string } {
-    if (providedUser?.email) {
-      return {
-        uid: providedUser.uid || '',
-        email: String(providedUser.email).toLowerCase().trim()
-      };
-    }
-    try {
-      const raw = localStorage.getItem('crivo_active_session_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.email) {
-          return {
-            uid: parsed.uid || '',
-            email: String(parsed.email).toLowerCase().trim()
-          };
-        }
-      }
-    } catch {
-      // ignore
-    }
-    if (auth.currentUser?.email) {
+  /** Usuário atual. A fonte de verdade é o Firebase Auth; só o demo vem de fora. */
+  getActiveUser(providedUser?: any): { uid: string; email: string; displayName: string } {
+    if (auth.currentUser) {
       return {
         uid: auth.currentUser.uid,
-        email: String(auth.currentUser.email).toLowerCase().trim()
+        email: String(auth.currentUser.email || '').toLowerCase().trim(),
+        displayName: auth.currentUser.displayName || ''
       };
     }
-    return { uid: '', email: '' };
+    let demo: any = providedUser?.uid === DEMO_UID ? providedUser : null;
+    if (!demo) {
+      try {
+        const raw = localStorage.getItem('crivo_active_session_v1');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed?.uid === DEMO_UID) demo = parsed;
+      } catch {
+        // ignore
+      }
+    }
+    if (demo) {
+      return {
+        uid: DEMO_UID,
+        email: String(demo.email || '').toLowerCase().trim(),
+        displayName: demo.displayName || 'Demonstração'
+      };
+    }
+    return { uid: '', email: '', displayName: '' };
+  },
+
+  /** True quando não há nuvem (modo demonstração). */
+  isLocalOnly(providedUser?: any): boolean {
+    return this.getActiveUser(providedUser).uid === DEMO_UID;
+  },
+
+  async getEpisodioAtivo(setorId: string, leito: string): Promise<string> {
+    const slug = this.slugLeito(leito);
+    if (this.isLocalOnly()) return localStorage.getItem(`crivo_ep_${setorId}_${slug}`) || '';
+    try {
+      const snap = await getDoc(doc(db, 'leitos_ativos', `${setorId}_${slug}`));
+      return snap.exists() ? snap.data().episodioAtual || '' : '';
+    } catch (e) {
+      this.setError(e);
+      return '';
+    }
   },
 
   async getSetores(activeUser?: any): Promise<SetorHospital[]> {
     this.clearError();
     const user = this.getActiveUser(activeUser);
-    const emailNorm = user.email;
-    const uid = user.uid;
+    if (!user.uid) return [];
+    if (user.uid === DEMO_UID) return getLocalSetores(user.email);
 
-    if (!emailNorm) {
-      return [];
+    const map = new Map<string, SetorHospital>();
+    const add = (id: string, data: any) => {
+      const ownerUid = data.ownerUid || '';
+      const ownerEmail = String(data.ownerEmail || '').toLowerCase().trim();
+      const membros: string[] = Array.isArray(data.membros) ? data.membros : [];
+      const membrosEmails: string[] = Array.isArray(data.membrosEmails)
+        ? data.membrosEmails.map((e: string) => String(e).toLowerCase().trim())
+        : [];
+      map.set(id, {
+        id,
+        nome: data.nome || 'Setor',
+        ownerUid,
+        ownerEmail,
+        membros,
+        membrosEmails,
+        souDono: ownerUid === user.uid || (Boolean(user.email) && ownerEmail === user.email)
+      });
+    };
+
+    // Uma consulta por motivo de acesso, como as regras do Firestore exigem.
+    const col = collection(db, 'setores_hospital');
+    const queries = [query(col, where('ownerUid', '==', user.uid))];
+    if (user.email) {
+      // As duas abaixo dependem de e-mail verificado; se falharem, as demais seguem valendo.
+      queries.push(query(col, where('ownerEmail', '==', user.email)));
+      queries.push(query(col, where('membrosEmails', 'array-contains', user.email)));
     }
 
-    try {
-      const colRef = collection(db, "setores_hospital");
-      const snap = await getDocs(colRef);
-      const map = new Map<string, SetorHospital>();
+    let anyOk = false;
+    let firstError: any = null;
+    const results = await Promise.allSettled(queries.map((q) => getDocs(q)));
+    results.forEach((r) => {
+      if (r.status === 'fulfilled') {
+        anyOk = true;
+        r.value.forEach((d) => add(d.id, d.data()));
+      } else if (!firstError) {
+        firstError = r.reason;
+      }
+    });
 
-      snap.forEach(d => {
-        const data = d.data();
-        const sOwnerUid = data.ownerUid || '';
-        const sOwnerEmail = (data.ownerEmail || '').toLowerCase().trim();
-        const sMembros: string[] = Array.isArray(data.membros) ? data.membros : [];
-        const sMembrosEmails: string[] = Array.isArray(data.membrosEmails)
-          ? data.membrosEmails.map((e: string) => String(e).toLowerCase().trim())
-          : [];
-
-        // Strict ownership check
-        const isOwner = Boolean(
-          (uid && sOwnerUid && sOwnerUid === uid) ||
-          (emailNorm && sOwnerEmail && sOwnerEmail === emailNorm)
-        );
-
-        // Strict collaborator check
-        const isMember = Boolean(
-          (uid && sMembros.includes(uid)) ||
-          (emailNorm && sMembrosEmails.includes(emailNorm))
-        );
-
-        // Include ONLY if this user is the owner or an authorized member
-        if (isOwner || isMember) {
-          map.set(d.id, {
-            id: d.id,
-            nome: data.nome || 'Setor',
-            ownerUid: sOwnerUid,
-            ownerEmail: sOwnerEmail,
-            membros: sMembros,
-            membrosEmails: sMembrosEmails,
-            souDono: isOwner
-          });
-        }
-      });
-
-      // Merge with user-scoped local storage cache for offline created sectors
-      const localList = getLocalSetores(emailNorm);
-      localList.forEach(l => {
-        if (!map.has(l.id)) {
-          const lOwnerEmail = (l.ownerEmail || '').toLowerCase().trim();
-          const lMembrosEmails = (l.membrosEmails || []).map(e => e.toLowerCase().trim());
-          const isOwner = Boolean((uid && l.ownerUid === uid) || (emailNorm && lOwnerEmail === emailNorm));
-          const isMember = Boolean(emailNorm && lMembrosEmails.includes(emailNorm));
-          if (isOwner || isMember) {
-            map.set(l.id, {
-              ...l,
-              souDono: isOwner
-            });
-          }
-        }
-      });
-
-      const list = [...map.values()].sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
-      saveLocalSetores(emailNorm, list);
-      return list;
-    } catch (e) {
-      this.setError(e);
-      console.warn('getSetores Firestore fallback to user local cache:', e);
-      return getLocalSetores(emailNorm);
+    if (!anyOk) {
+      this.setError(firstError);
+      return getLocalSetores(user.email);
     }
+
+    // Setores antigos, criados com uid provisório: passam a apontar para o uid real.
+    for (const s of map.values()) {
+      if (s.ownerEmail === user.email && s.ownerUid !== user.uid) {
+        updateDoc(doc(db, 'setores_hospital', s.id), { ownerUid: user.uid }).catch(() => {});
+        s.ownerUid = user.uid;
+      }
+    }
+
+    const list = [...map.values()].sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+    saveLocalSetores(user.email, list);
+    return list;
   },
 
   async criarSetor(nome: string, activeUser?: any): Promise<string | null> {
@@ -230,66 +220,71 @@ export const crivoFirestore = {
     const trimmed = nome.trim();
     if (!trimmed) return null;
     const user = this.getActiveUser(activeUser);
-    const emailNorm = user.email;
-    const uid = user.uid || (emailNorm ? 'u_' + btoa(emailNorm).replace(/=/g, '') : '');
-
-    if (!emailNorm) {
+    if (!user.uid) {
       this.lastError = 'É necessário estar autenticado para criar um setor.';
       return null;
     }
 
+    const newSetor = (id: string): SetorHospital => ({
+      id,
+      nome: trimmed,
+      ownerUid: user.uid,
+      ownerEmail: user.email,
+      membros: [],
+      membrosEmails: [],
+      souDono: true
+    });
+
+    if (user.uid === DEMO_UID) {
+      const id = `local_${Date.now()}`;
+      const list = getLocalSetores(user.email);
+      list.push(newSetor(id));
+      saveLocalSetores(user.email, list);
+      return id;
+    }
+
     try {
-      const ref = await addDoc(collection(db, "setores_hospital"), {
+      const ref = await addDoc(collection(db, 'setores_hospital'), {
         nome: trimmed,
-        ownerUid: uid,
-        ownerEmail: emailNorm,
+        ownerUid: user.uid,
+        ownerEmail: user.email,
         membros: [],
         membrosEmails: [],
         createdAt: new Date().toISOString()
       });
-
-      const newSetor: SetorHospital = {
-        id: ref.id,
-        nome: trimmed,
-        ownerUid: uid,
-        ownerEmail: emailNorm,
-        membros: [],
-        membrosEmails: [],
-        souDono: true
-      };
-      const list = getLocalSetores(emailNorm);
-      list.push(newSetor);
-      saveLocalSetores(emailNorm, list);
+      const list = getLocalSetores(user.email);
+      list.push(newSetor(ref.id));
+      saveLocalSetores(user.email, list);
       return ref.id;
     } catch (e) {
       this.setError(e);
-      const list = getLocalSetores(emailNorm);
-      const id = `local_${Date.now()}`;
-      list.push({
-        id,
-        nome: trimmed,
-        ownerUid: uid,
-        ownerEmail: emailNorm,
-        membros: [],
-        membrosEmails: [],
-        souDono: true
-      });
-      saveLocalSetores(emailNorm, list);
-      return id;
+      return null;
     }
   },
 
   async excluirSetor(setorId: string, activeUser?: any): Promise<boolean> {
     this.clearError();
     const user = this.getActiveUser(activeUser);
-    try {
-      await deleteDoc(doc(db, "setores_hospital", setorId));
-    } catch (e) {
-      console.warn('Delete cloud sector error:', e);
+    if (user.uid !== DEMO_UID) {
+      try {
+        // Apaga primeiro o que depende do setor: depois que o setor some, as regras
+        // não deixam mais ninguém ler nem apagar esses documentos.
+        const leitos = await getDocs(query(collection(db, 'evolucoes_setores'), where('setorId', '==', setorId)));
+        for (const l of leitos.docs) {
+          const subs = await getDocs(collection(db, 'evolucoes_setores', l.id, 'entries'));
+          for (const e of subs.docs) await deleteDoc(e.ref);
+          await deleteDoc(l.ref);
+        }
+        const ativos = await getDocs(query(collection(db, 'leitos_ativos'), where('setorId', '==', setorId)));
+        for (const a of ativos.docs) await deleteDoc(a.ref);
+        await deleteDoc(doc(db, 'setores_hospital', setorId));
+      } catch (e) {
+        this.setError(e);
+        return false;
+      }
     }
     if (user.email) {
-      const list = getLocalSetores(user.email).filter(s => s.id !== setorId);
-      saveLocalSetores(user.email, list);
+      saveLocalSetores(user.email, getLocalSetores(user.email).filter((s) => s.id !== setorId));
     }
     return true;
   },
@@ -302,58 +297,18 @@ export const crivoFirestore = {
       this.lastError = 'Informe um endereço de e-mail válido.';
       return false;
     }
-
+    if (user.uid === DEMO_UID) {
+      this.lastError = 'O compartilhamento não está disponível no modo demonstração.';
+      return false;
+    }
     try {
-      // 1. Look up if user already exists in usuarios
-      let targetUid = '';
-      try {
-        const q = query(collection(db, "usuarios"), where("email", "==", emailNorm));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          targetUid = snap.docs[0].id;
-        }
-      } catch (err) {
-        console.warn('usuarios lookup notice:', err);
-      }
-
-      // 2. Persist directly in Firestore collection
-      const sectorRef = doc(db, "setores_hospital", setorId);
-      const updates: any = {
+      // O acesso do convidado vale pelo e-mail verificado dele; não depende de ele já ter conta.
+      await updateDoc(doc(db, 'setores_hospital', setorId), {
         membrosEmails: arrayUnion(emailNorm)
-      };
-      if (targetUid) {
-        updates.membros = arrayUnion(targetUid);
-      }
-      await updateDoc(sectorRef, updates);
-
-      // 3. Update local cache for active user
-      if (user.email) {
-        const list = getLocalSetores(user.email);
-        const item = list.find(s => s.id === setorId);
-        if (item) {
-          if (!item.membrosEmails) item.membrosEmails = [];
-          if (!item.membrosEmails.includes(emailNorm)) item.membrosEmails.push(emailNorm);
-          if (targetUid) {
-            if (!item.membros) item.membros = [];
-            if (!item.membros.includes(targetUid)) item.membros.push(targetUid);
-          }
-          saveLocalSetores(user.email, list);
-        }
-      }
+      });
       return true;
     } catch (e) {
       this.setError(e);
-      // Fallback local update
-      if (user.email) {
-        const list = getLocalSetores(user.email);
-        const item = list.find(s => s.id === setorId);
-        if (item) {
-          if (!item.membrosEmails) item.membrosEmails = [];
-          if (!item.membrosEmails.includes(emailNorm)) item.membrosEmails.push(emailNorm);
-          saveLocalSetores(user.email, list);
-          return true;
-        }
-      }
       return false;
     }
   },
@@ -362,183 +317,184 @@ export const crivoFirestore = {
     this.clearError();
     const emailNorm = email.trim().toLowerCase();
     const user = this.getActiveUser(activeUser);
+    if (user.uid === DEMO_UID) return true;
     try {
-      const sectorRef = doc(db, "setores_hospital", setorId);
-      const updates: any = {
-        membrosEmails: arrayRemove(emailNorm)
-      };
-      if (uid) {
-        updates.membros = arrayRemove(uid);
-      }
-      await updateDoc(sectorRef, updates);
+      const updates: any = { membrosEmails: arrayRemove(emailNorm) };
+      if (uid) updates.membros = arrayRemove(uid);
+      await updateDoc(doc(db, 'setores_hospital', setorId), updates);
+      return true;
     } catch (e) {
-      console.warn('Remove member remote error:', e);
+      this.setError(e);
+      return false;
     }
-    if (user.email) {
-      const list = getLocalSetores(user.email);
-      const item = list.find(s => s.id === setorId);
-      if (item && item.membrosEmails) {
-        item.membrosEmails = item.membrosEmails.filter(e => e.toLowerCase().trim() !== emailNorm);
-        if (uid && item.membros) {
-          item.membros = item.membros.filter(u => u !== uid);
-        }
-        saveLocalSetores(user.email, list);
-      }
-    }
-    return true;
   },
 
+  /** Evoluções do leito: as antigas (array no documento) e as novas (um documento por evolução). */
   async getEvolucoes(setorId: string, leito: string): Promise<EvolucaoEntry[]> {
     this.clearError();
     if (!setorId || !leito) return [];
+    const episodio = await this.getEpisodioAtivo(setorId, leito);
+    const docId = this.docIdEvolucao(setorId, leito, episodio);
+    if (this.isLocalOnly()) return getLocalEvolucoes(docId);
+
     try {
-      const episodio = await this.getEpisodioAtivo(setorId, leito);
-      const docId = this.docIdEvolucao(setorId, leito, episodio);
-      const ref = doc(db, "evolucoes_setores", docId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        const data = snap.data();
-        const entries = data.entries || [];
-        saveLocalEvolucoes(docId, entries);
-        return entries;
+      const parent = await getDoc(doc(db, 'evolucoes_setores', docId));
+      const legacy: EvolucaoEntry[] = parent.exists() ? parent.data().entries || [] : [];
+      // Sem documento do leito ainda não há evoluções (e a regra só libera a subcoleção quando o pai existe).
+      let fresh: EvolucaoEntry[] = [];
+      if (parent.exists()) {
+        const sub = await getDocs(collection(db, 'evolucoes_setores', docId, 'entries'));
+        fresh = sub.docs.map((d) => d.data() as EvolucaoEntry);
       }
-      return getLocalEvolucoes(docId);
+      const merged = mergeEntries(legacy, fresh);
+      saveLocalEvolucoes(docId, merged);
+      return merged;
     } catch (e) {
       this.setError(e);
-      const docId = `${setorId}_${this.slugLeito(leito)}`;
       return getLocalEvolucoes(docId);
     }
   },
 
-  async saveEvolucoes(
+  /**
+   * Grava uma evolução nova, com autor, em documento próprio.
+   * ok = ficou salvo em algum lugar; cloud = chegou ao servidor.
+   */
+  async addEvolucao(
     setorId: string,
     setorNome: string,
     leito: string,
-    entries: EvolucaoEntry[]
-  ): Promise<boolean> {
+    entry: EvolucaoEntry
+  ): Promise<{ ok: boolean; cloud: boolean; entry: EvolucaoEntry }> {
     this.clearError();
-    const currentUser = auth.currentUser;
+    const user = this.getActiveUser();
+    const withAuthor: EvolucaoEntry = {
+      ...entry,
+      autorUid: user.uid,
+      autorEmail: user.email,
+      autorNome: user.displayName || user.email.split('@')[0]
+    };
+
+    const episodio = await this.getEpisodioAtivo(setorId, leito);
+    const docId = this.docIdEvolucao(setorId, leito, episodio);
+
+    const saveLocal = () => {
+      saveLocalEvolucoes(docId, mergeEntries(getLocalEvolucoes(docId), [withAuthor]));
+    };
+
+    if (user.uid === DEMO_UID || !user.uid) {
+      saveLocal();
+      return { ok: true, cloud: false, entry: withAuthor };
+    }
+
     try {
-      const episodio = await this.getEpisodioAtivo(setorId, leito);
-      const docId = this.docIdEvolucao(setorId, leito, episodio);
-      const ref = doc(db, "evolucoes_setores", docId);
-      const snap = await getDoc(ref);
+      const parentRef = doc(db, 'evolucoes_setores', docId);
+      const parent = await getDoc(parentRef);
       const payload: any = {
         setorId,
         setorNome,
         leito,
-        entries,
         encerrado: false,
         atualizadoEm: Date.now()
       };
-      if (!snap.exists() && currentUser) {
-        payload.ownerUid = currentUser.uid;
-        payload.ownerEmail = currentUser.email;
+      if (!parent.exists()) {
+        payload.ownerUid = user.uid;
+        payload.ownerEmail = user.email;
       }
-      await setDoc(ref, payload, { merge: true });
-      saveLocalEvolucoes(docId, entries);
-      return true;
+      await setDoc(parentRef, payload, { merge: true });
+      await setDoc(doc(db, 'evolucoes_setores', docId, 'entries', withAuthor.id), withAuthor);
+      saveLocal();
+      return { ok: true, cloud: true, entry: withAuthor };
     } catch (e) {
       this.setError(e);
-      const docId = `${setorId}_${this.slugLeito(leito)}`;
-      saveLocalEvolucoes(docId, entries);
-      return true;
+      saveLocal();
+      return { ok: true, cloud: false, entry: withAuthor };
     }
   },
 
   async encerrarLeito(setorId: string, leito: string): Promise<boolean> {
     this.clearError();
     const slug = this.slugLeito(leito);
+    const novoEpisodio = String(Date.now());
+
+    if (this.isLocalOnly()) {
+      localStorage.setItem(`crivo_ep_${setorId}_${slug}`, novoEpisodio);
+      return true;
+    }
+
     try {
       const episodioAntigo = await this.getEpisodioAtivo(setorId, leito);
-      const docIdAntigo = this.docIdEvolucao(setorId, leito, episodioAntigo);
-      const refAntigo = doc(db, "evolucoes_setores", docIdAntigo);
+      const refAntigo = doc(db, 'evolucoes_setores', this.docIdEvolucao(setorId, leito, episodioAntigo));
       const snapAntigo = await getDoc(refAntigo);
       if (snapAntigo.exists()) {
         await setDoc(refAntigo, { encerrado: true, encerradoEm: Date.now() }, { merge: true });
       }
-      const novoEpisodio = String(Date.now());
-      const refAtivo = doc(db, "leitos_ativos", `${setorId}_${slug}`);
-      await setDoc(refAtivo, { setorId, leito, episodioAtual: novoEpisodio, atualizadoEm: Date.now() }, { merge: true });
-      localStorage.setItem(`crivo_ep_${setorId}_${slug}`, novoEpisodio);
+      await setDoc(
+        doc(db, 'leitos_ativos', `${setorId}_${slug}`),
+        { setorId, leito, episodioAtual: novoEpisodio, atualizadoEm: Date.now() },
+        { merge: true }
+      );
       return true;
     } catch (e) {
       this.setError(e);
-      const novoEpisodio = String(Date.now());
-      localStorage.setItem(`crivo_ep_${setorId}_${slug}`, novoEpisodio);
-      return true;
+      return false;
     }
   },
 
   async getAllLeitosDoSetor(setorId: string): Promise<LeitoDocData[]> {
     this.clearError();
     if (!setorId) return [];
-    try {
-      const q = query(collection(db, "evolucoes_setores"), where("setorId", "==", setorId));
-      const querySnapshot = await getDocs(q);
-      const leitos: LeitoDocData[] = [];
-      querySnapshot.forEach((docSnap) => {
-        const data = docSnap.data() as LeitoDocData;
-        if (!data.encerrado) {
-          leitos.push(data);
-        }
-      });
-      return leitos;
-    } catch (e) {
-      this.setError(e);
-      // Scan localStorage for local entries of this sector
+
+    const scanLocal = (): LeitoDocData[] => {
       const results: LeitoDocData[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key && key.startsWith(`${LOCAL_EVOLUCOES_KEY}_${setorId}_`)) {
-          const raw = localStorage.getItem(key);
-          if (raw) {
-            try {
-              const entries = JSON.parse(raw);
-              const parts = key.replace(`${LOCAL_EVOLUCOES_KEY}_${setorId}_`, '').split('__');
-              const leitoName = parts[0].replace(/_/g, ' ');
-              results.push({
-                setorId,
-                leito: leitoName,
-                entries
-              });
-            } catch {}
+          try {
+            const entries = JSON.parse(localStorage.getItem(key) || '[]');
+            const parts = key.replace(`${LOCAL_EVOLUCOES_KEY}_${setorId}_`, '').split('__');
+            results.push({ setorId, leito: parts[0].replace(/_/g, ' '), entries });
+          } catch {
+            // ignore
           }
         }
       }
       return results;
+    };
+
+    if (this.isLocalOnly()) return scanLocal();
+
+    try {
+      const snap = await getDocs(query(collection(db, 'evolucoes_setores'), where('setorId', '==', setorId)));
+      const open = snap.docs.filter((d) => !d.data().encerrado);
+      return await Promise.all(
+        open.map(async (d) => {
+          const data = d.data() as LeitoDocData;
+          const sub = await getDocs(collection(db, 'evolucoes_setores', d.id, 'entries'));
+          const fresh = sub.docs.map((x) => x.data() as EvolucaoEntry);
+          return { ...data, entries: mergeEntries(data.entries || [], fresh) };
+        })
+      );
+    } catch (e) {
+      this.setError(e);
+      return scanLocal();
     }
   },
 
+  /** Perfil do próprio usuário. Convites são resolvidos pelo e-mail, sem consultar outros perfis. */
   async ensureUsuarioDoc(user: any): Promise<void> {
-    if (!user) return;
-    const emailNorm = (user.email || '').toLowerCase().trim();
-    const uid = user.uid || (emailNorm ? 'u_' + btoa(emailNorm).replace(/=/g, '') : '');
-    if (!emailNorm) return;
-
+    const u = this.getActiveUser(user);
+    if (!u.uid || u.uid === DEMO_UID || !u.email) return;
     try {
-      const docRef = doc(db, "usuarios", uid || emailNorm);
-      await setDoc(docRef, {
-        uid: uid || emailNorm,
-        email: emailNorm,
-        displayName: user.displayName || emailNorm.split('@')[0] || 'Profissional',
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
-
-      if (uid) {
-        const q = query(collection(db, "setores_hospital"), where("membrosEmails", "array-contains", emailNorm));
-        const snap = await getDocs(q);
-        const updates = snap.docs.map(d => {
-          const m = d.data().membros || [];
-          if (!m.includes(uid)) {
-            return updateDoc(doc(db, "setores_hospital", d.id), {
-              membros: arrayUnion(uid)
-            });
-          }
-          return Promise.resolve();
-        });
-        await Promise.all(updates);
-      }
+      await setDoc(
+        doc(db, 'usuarios', u.uid),
+        {
+          uid: u.uid,
+          email: u.email,
+          displayName: u.displayName || u.email.split('@')[0] || 'Profissional',
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
     } catch (e) {
       console.warn('ensureUsuarioDoc notice:', e);
     }

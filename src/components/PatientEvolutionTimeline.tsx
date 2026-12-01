@@ -46,8 +46,10 @@ export const PatientEvolutionTimeline: React.FC<PatientEvolutionTimelineProps> =
     const latest = entries[entries.length - 1];
     const text = `--- EVOLUÇÃO DE FARMÁCIA CLÍNICA (CRIVO) ---
 Data: ${new Date(latest.ts).toLocaleString('pt-BR')}
+Autor: ${latest.autorNome || latest.autorEmail || 'N/I'}
 Leito: ${patientCtx.leito || 'N/I'} | Paciente: ${latest.iniciais || 'N/I'} | Idade: ${latest.idade || '—'} anos
 ClCr (Cockcroft-Gault): ${latest.clcr || '—'} mL/min
+Contexto: ${latest.contexto || '—'}
 
 MEDICAMENTOS AVALIADOS:
 ${(latest.medicamentos || []).join(', ') || 'Nenhum'}
@@ -79,7 +81,7 @@ ${latest.observacao || 'Sem observações adicionais'}
         </h2>
         <p className={`text-xs italic mt-0.5 ${syncError ? 'text-amber-700' : 'text-[#627D98]'}`}>
           {syncError
-            ? `Salvo só neste navegador (não sincronizou: ${syncError})`
+            ? `Salvo só neste navegador (${syncError})`
             : 'Sincronizado com o Firebase'}
         </p>
       </div>
@@ -121,8 +123,15 @@ ${latest.observacao || 'Sem observações adicionais'}
             >
               <div className="flex items-center justify-between text-slate-500 font-mono text-[11px]">
                 <span>{new Date(entry.ts).toLocaleString('pt-BR')}</span>
-                <span className="font-semibold text-slate-700">{entry.leito}</span>
+                <span className="font-semibold text-slate-700">
+                  {entry.autorNome || entry.autorEmail || 'autor não registrado'}
+                </span>
               </div>
+              {entry.contexto && (
+                <p className="text-slate-600">
+                  <strong className="text-slate-700">Contexto:</strong> {entry.contexto}
+                </p>
+              )}
               {entry.conduta && (
                 <p className="text-slate-800">
                   <strong className="text-slate-900">Conduta:</strong> {entry.conduta}

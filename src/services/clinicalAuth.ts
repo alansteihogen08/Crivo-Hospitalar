@@ -1,89 +1,133 @@
 import { ClinicalUser } from '../types';
-import { auth, crivoFirestore } from './firebase';
+import { auth, crivoFirestore, DEMO_UID } from './firebase';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
-  signOut
+  signOut,
+  User
 } from 'firebase/auth';
 
-interface StoredAccount {
-  uid: string;
+/**
+ * Autenticação do Crivo.
+ *
+ * Toda sessão real é uma sessão do Firebase Authentication — é ela que as regras
+ * do Firestore enxergam. Não existe mais verificação de senha no navegador.
+ * A única exceção é o modo demonstração (uid "demo_user"), que roda sem nuvem.
+ */
+
+// Contas antigas, criadas quando o login funcionava só no navegador.
+const STORAGE_KEY_LEGACY_USERS = 'crivo_registered_accounts_v1';
+const STORAGE_KEY_ACTIVE_SESSION = 'crivo_active_session_v1';
+
+interface LegacyAccount {
   email: string;
   displayName: string;
   passwordHash: string;
   salt: string;
-  createdAt: number;
-  biometricRegistered?: boolean;
 }
 
-const STORAGE_KEY_USERS = 'crivo_registered_accounts_v1';
-const STORAGE_KEY_ACTIVE_SESSION = 'crivo_active_session_v1';
-
-// Hash function using native Web Crypto API (SHA-256 + salt)
 async function hashPassword(password: string, salt: string): Promise<string> {
-  const enc = new TextEncoder();
-  const data = enc.encode(salt + password + salt);
+  const data = new TextEncoder().encode(salt + password + salt);
   const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
-function generateSalt(): string {
-  const array = new Uint8Array(16);
-  window.crypto.getRandomValues(array);
-  return Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-function getStoredAccounts(): StoredAccount[] {
+function getLegacyAccounts(): LegacyAccount[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_USERS);
+    const raw = localStorage.getItem(STORAGE_KEY_LEGACY_USERS);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function saveStoredAccounts(accounts: StoredAccount[]) {
-  localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(accounts));
+function removeLegacyAccount(email: string) {
+  try {
+    const rest = getLegacyAccounts().filter((a) => a.email.toLowerCase() !== email);
+    if (rest.length) localStorage.setItem(STORAGE_KEY_LEGACY_USERS, JSON.stringify(rest));
+    else localStorage.removeItem(STORAGE_KEY_LEGACY_USERS);
+  } catch {
+    // ignore
+  }
+}
+
+export function toClinicalUser(u: User): ClinicalUser {
+  return {
+    uid: u.uid,
+    email: u.email,
+    displayName: u.displayName || (u.email ? u.email.split('@')[0] : 'Profissional'),
+    photoURL: u.photoURL
+  };
+}
+
+export { DEMO_UID };
+
+export function isDemoUser(user: { uid?: string } | null | undefined): boolean {
+  return Boolean(user && user.uid === DEMO_UID);
+}
+
+function friendlyAuthError(code: string | undefined, fallback?: string): string {
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'Este e-mail já possui cadastro. Alterne para "Faça login" e digite sua senha.';
+    case 'auth/invalid-email':
+      return 'Endereço de e-mail inválido.';
+    case 'auth/weak-password':
+      return 'Senha fraca. Use ao menos 6 caracteres.';
+    case 'auth/operation-not-allowed':
+      return 'O login por e-mail e senha não está habilitado neste projeto do Firebase. Ative em Authentication → Sign-in method.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'E-mail ou senha incorretos.';
+    case 'auth/too-many-requests':
+      return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+    case 'auth/network-request-failed':
+      return 'Sem conexão com o servidor. Verifique sua internet e tente novamente.';
+    default:
+      return fallback || 'Não foi possível autenticar. Tente novamente.';
+  }
 }
 
 export const clinicalAuth = {
-  // Check if an email is already registered
-  isEmailRegistered(email: string): boolean {
-    const cleanEmail = email.toLowerCase().trim();
-    const accounts = getStoredAccounts();
-    return accounts.some(a => a.email.toLowerCase() === cleanEmail);
-  },
-
-  // Get active session
+  /** Sessão guardada só para o modo demonstração. Não concede acesso à nuvem. */
   getActiveSession(): ClinicalUser | null {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_ACTIVE_SESSION);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ClinicalUser;
+        return isDemoUser(parsed) ? parsed : null;
+      }
     } catch {
       // ignore
     }
     return null;
   },
 
-  // Set active session
   setActiveSession(user: ClinicalUser | null) {
-    if (user) {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_SESSION, JSON.stringify(user));
-      localStorage.setItem('crivo_biometric_user_email', user.email || '');
-    } else {
-      localStorage.removeItem(STORAGE_KEY_ACTIVE_SESSION);
+    try {
+      if (user && isDemoUser(user)) {
+        localStorage.setItem(STORAGE_KEY_ACTIVE_SESSION, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_SESSION);
+      }
+    } catch {
+      // ignore
     }
   },
 
-  // Register new account with Email and Password
   async register(
     email: string,
     password: string,
     displayName?: string
-  ): Promise<{ user: ClinicalUser; error?: string }> {
+  ): Promise<{ user: ClinicalUser; error?: string; verificationSent?: boolean }> {
     const cleanEmail = email.toLowerCase().trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       return { user: null as any, error: 'Por favor, insira um endereço de e-mail válido.' };
@@ -92,122 +136,67 @@ export const clinicalAuth = {
       return { user: null as any, error: 'A senha deve conter no mínimo 6 caracteres.' };
     }
 
-    // Check if already registered
-    if (this.isEmailRegistered(cleanEmail)) {
-      return {
-        user: null as any,
-        error: 'Este e-mail já possui cadastro no Crivo. Por favor, alterne para o modo "Faça login" e digite sua senha.'
-      };
-    }
-
-    // Try registering with Firebase Auth first
-    let firebaseUid: string | null = null;
     try {
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-      firebaseUid = cred.user.uid;
-    } catch (firebaseErr: any) {
-      // If Firebase Auth has email/password disabled on project console, we securely register internally
-      console.warn('Firebase Auth register note:', firebaseErr.code);
+      const name = displayName?.trim() || cleanEmail.split('@')[0];
+      try {
+        await updateProfile(cred.user, { displayName: name });
+      } catch {
+        // nome é opcional
+      }
+      let verificationSent = false;
+      try {
+        await sendEmailVerification(cred.user);
+        verificationSent = true;
+      } catch {
+        // o app oferece reenviar depois
+      }
+      const clinicalUser = toClinicalUser(cred.user);
+      crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
+      return { user: clinicalUser, verificationSent };
+    } catch (err: any) {
+      return { user: null as any, error: friendlyAuthError(err?.code, err?.message) };
     }
-
-    // Store securely in persistent account database with cryptographic salt + SHA-256
-    const salt = generateSalt();
-    const passwordHash = await hashPassword(password, salt);
-    const uid = firebaseUid || ('crivo_u_' + btoa(cleanEmail).replace(/=/g, ''));
-    const name = displayName?.trim() || cleanEmail.split('@')[0];
-
-    const newAccount: StoredAccount = {
-      uid,
-      email: cleanEmail,
-      displayName: name,
-      passwordHash,
-      salt,
-      createdAt: Date.now()
-    };
-
-    const accounts = getStoredAccounts();
-    accounts.push(newAccount);
-    saveStoredAccounts(accounts);
-
-    const clinicalUser: ClinicalUser = {
-      uid,
-      email: cleanEmail,
-      displayName: name,
-      photoURL: null
-    };
-
-    this.setActiveSession(clinicalUser);
-    crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
-    return { user: clinicalUser };
   },
 
-  // Login with Email and Password
   async login(
     email: string,
     password: string
-  ): Promise<{ user: ClinicalUser; error?: string }> {
+  ): Promise<{ user: ClinicalUser; error?: string; migrated?: boolean }> {
     const cleanEmail = email.toLowerCase().trim();
-    if (!cleanEmail) {
-      return { user: null as any, error: 'Informe o seu e-mail cadastrado.' };
-    }
-    if (!password) {
-      return { user: null as any, error: 'Informe a sua senha cadastrada.' };
-    }
+    if (!cleanEmail) return { user: null as any, error: 'Informe o seu e-mail cadastrado.' };
+    if (!password) return { user: null as any, error: 'Informe a sua senha cadastrada.' };
 
-    // Try Firebase Auth first
-    let firebaseUser: ClinicalUser | null = null;
     try {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      if (cred.user) {
-        firebaseUser = {
-          uid: cred.user.uid,
-          email: cred.user.email,
-          displayName: cred.user.displayName || cleanEmail.split('@')[0],
-          photoURL: cred.user.photoURL
-        };
+      const clinicalUser = toClinicalUser(cred.user);
+      crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
+      return { user: clinicalUser };
+    } catch (err: any) {
+      const code: string | undefined = err?.code;
+      const notFound =
+        code === 'auth/user-not-found' ||
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password';
+
+      // Migração: conta criada antes, só no navegador. Se a senha confere com a
+      // guardada aqui, cria a conta no Firebase com a mesma senha e apaga a cópia local.
+      if (notFound) {
+        const legacy = getLegacyAccounts().find((a) => a.email.toLowerCase() === cleanEmail);
+        if (legacy && legacy.passwordHash && legacy.salt !== 'GOOGLE') {
+          const testHash = await hashPassword(password, legacy.salt);
+          if (testHash === legacy.passwordHash) {
+            const created = await this.register(cleanEmail, password, legacy.displayName);
+            if (created.error) return { user: null as any, error: created.error };
+            removeLegacyAccount(cleanEmail);
+            return { user: created.user, migrated: true };
+          }
+        }
       }
-    } catch (firebaseErr: any) {
-      // continue to local database verification
+      return { user: null as any, error: friendlyAuthError(code, err?.message) };
     }
-
-    if (firebaseUser) {
-      this.setActiveSession(firebaseUser);
-      crivoFirestore.ensureUsuarioDoc(firebaseUser).catch(() => {});
-      return { user: firebaseUser };
-    }
-
-    // Verify against our secure registered account database
-    const accounts = getStoredAccounts();
-    const account = accounts.find(a => a.email.toLowerCase() === cleanEmail);
-
-    if (!account) {
-      return {
-        user: null as any,
-        error: 'E-mail não encontrado. Clique em "Cadastre-se" para registrar sua conta.'
-      };
-    }
-
-    const testHash = await hashPassword(password, account.salt);
-    if (testHash !== account.passwordHash) {
-      return {
-        user: null as any,
-        error: 'Senha incorreta. Verifique a senha digitada e tente novamente.'
-      };
-    }
-
-    const clinicalUser: ClinicalUser = {
-      uid: account.uid,
-      email: account.email,
-      displayName: account.displayName,
-      photoURL: null
-    };
-
-    this.setActiveSession(clinicalUser);
-    crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
-    return { user: clinicalUser };
   },
 
-  // Login with Google
   async loginWithGoogle(): Promise<{
     user: ClinicalUser;
     error?: string;
@@ -215,37 +204,11 @@ export const clinicalAuth = {
     unauthorizedDomain?: string;
   }> {
     try {
-      const provider = new GoogleAuthProvider();
-      const cred = await signInWithPopup(auth, provider);
-      const user = cred.user;
-      const cleanEmail = (user.email || '').toLowerCase().trim();
-
-      const clinicalUser: ClinicalUser = {
-        uid: user.uid,
-        email: cleanEmail,
-        displayName: user.displayName || cleanEmail.split('@')[0],
-        photoURL: user.photoURL
-      };
-
-      // Record in stored accounts if not present
-      const accounts = getStoredAccounts();
-      if (!accounts.some(a => a.email.toLowerCase() === cleanEmail)) {
-        accounts.push({
-          uid: user.uid,
-          email: cleanEmail,
-          displayName: clinicalUser.displayName || 'Profissional',
-          passwordHash: 'GOOGLE_AUTH_VERIFIED',
-          salt: 'GOOGLE',
-          createdAt: Date.now()
-        });
-        saveStoredAccounts(accounts);
-      }
-
-      this.setActiveSession(clinicalUser);
+      const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+      const clinicalUser = toClinicalUser(cred.user);
       crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
       return { user: clinicalUser };
     } catch (err: any) {
-      console.warn('Google Auth Error:', err?.code, err?.message);
       if (err.code === 'auth/popup-closed-by-user') {
         return { user: null as any, error: 'Login com Google cancelado pelo usuário.' };
       }
@@ -255,48 +218,53 @@ export const clinicalAuth = {
           user: null as any,
           errorCode: 'auth/unauthorized-domain',
           unauthorizedDomain: domain,
-          error: `Domínio (${domain}) não está autorizado no Firebase Google Auth. Autorize-o no Console ou use seu E-mail e Senha abaixo.`
+          error: `Domínio (${domain}) não está autorizado no Firebase. Autorize-o no Console ou use e-mail e senha.`
         };
       }
       return { user: null as any, error: err.message || 'Falha ao autenticar com conta Google.' };
     }
   },
 
-  // Biometric validation for an already registered account
-  async loginWithBiometric(
-    email?: string
-  ): Promise<{ user: ClinicalUser; error?: string }> {
-    const accounts = getStoredAccounts();
-    if (accounts.length === 0) {
-      return {
-        user: null as any,
-        error: 'Nenhum usuário cadastrado neste aparelho. É necessário cadastrar e-mail e senha antes de usar a biometria.'
-      };
+  async resendVerification(): Promise<{ ok: boolean; error?: string }> {
+    const u = auth.currentUser;
+    if (!u) return { ok: false, error: 'Faça login novamente.' };
+    try {
+      await sendEmailVerification(u);
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: friendlyAuthError(err?.code, err?.message) };
     }
-
-    const targetEmail = (email || localStorage.getItem('crivo_biometric_user_email') || accounts[0].email).toLowerCase().trim();
-    const account = accounts.find(a => a.email.toLowerCase() === targetEmail) || accounts[0];
-
-    if (!account) {
-      return {
-        user: null as any,
-        error: 'Conta não localizada. Faça login com sua senha para vincular a biometria.'
-      };
-    }
-
-    const clinicalUser: ClinicalUser = {
-      uid: account.uid,
-      email: account.email,
-      displayName: account.displayName,
-      photoURL: null
-    };
-
-    this.setActiveSession(clinicalUser);
-    crivoFirestore.ensureUsuarioDoc(clinicalUser).catch(() => {});
-    return { user: clinicalUser };
   },
 
-  // Logout
+  /** Recarrega o usuário e devolve se o e-mail já foi verificado. */
+  async refreshVerification(): Promise<boolean> {
+    const u = auth.currentUser;
+    if (!u) return false;
+    try {
+      await u.reload();
+      // força novo token para que as regras do Firestore enxerguem email_verified
+      await u.getIdToken(true);
+    } catch {
+      // ignore
+    }
+    return Boolean(auth.currentUser?.emailVerified);
+  },
+
+  async sendPasswordReset(email: string): Promise<{ ok: boolean; error?: string }> {
+    const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return { ok: false, error: 'Informe seu e-mail para receber o link de redefinição.' };
+    }
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      return { ok: true };
+    } catch (err: any) {
+      // não revela se o e-mail existe
+      if (err?.code === 'auth/user-not-found') return { ok: true };
+      return { ok: false, error: friendlyAuthError(err?.code, err?.message) };
+    }
+  },
+
   async logout() {
     this.setActiveSession(null);
     try {

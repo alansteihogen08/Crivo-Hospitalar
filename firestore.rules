@@ -1,5 +1,11 @@
 rules_version = '2';
 
+// Crivo — regras do Firestore
+// Princípios:
+//  - Nada é público: todo acesso exige login no Firebase Authentication.
+//  - Um setor só é lido/alterado pelo dono ou por membros.
+//  - Acesso por e-mail (membro convidado, dono de setor antigo) só vale com e-mail VERIFICADO.
+//  - Evoluções ficam em documentos separados por autor; só o autor edita a sua.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -7,20 +13,130 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function verifiedEmail() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email != null;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwnerOf(s) {
+      return signedIn()
+        && (s.ownerUid == request.auth.uid
+            || (verifiedEmail() && s.ownerEmail == myEmail()));
+    }
+
+    function isMemberOf(s) {
+      return signedIn()
+        && ((request.auth.uid in s.membros)
+            || (verifiedEmail() && (myEmail() in s.membrosEmails)));
+    }
+
+    function sectorPath(setorId) {
+      return /databases/$(database)/documents/setores_hospital/$(setorId);
+    }
+
+    function hasSectorAccess(setorId) {
+      return setorId is string
+        && exists(sectorPath(setorId))
+        && (isOwnerOf(get(sectorPath(setorId)).data)
+            || isMemberOf(get(sectorPath(setorId)).data));
+    }
+
+    function isSectorOwner(setorId) {
+      return setorId is string
+        && exists(sectorPath(setorId))
+        && isOwnerOf(get(sectorPath(setorId)).data);
+    }
+
+    // Cada pessoa só enxerga e grava o próprio perfil.
     match /usuarios/{userId} {
-      allow read, write: if true;
+      allow read, write: if signedIn() && userId == request.auth.uid;
     }
 
     match /setores_hospital/{setorId} {
-      allow read, write: if true;
+      allow get, list: if isOwnerOf(resource.data) || isMemberOf(resource.data);
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 120
+        && request.resource.data.membros == []
+        && request.resource.data.membrosEmails == []
+        && 'email' in request.auth.token
+        && request.resource.data.ownerEmail == myEmail();
+
+      // Só o dono altera o setor. O dono "por e-mail" de um setor antigo pode
+      // reivindicar o setor passando o ownerUid para o próprio uid.
+      allow update: if isOwnerOf(resource.data)
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
+        && (request.resource.data.ownerUid == resource.data.ownerUid
+            || request.resource.data.ownerUid == request.auth.uid);
+
+      allow delete: if isOwnerOf(resource.data);
     }
 
-    match /evolucoes_setores/{documentId} {
-      allow read, write: if true;
+    // Documento do leito/episódio (metadados + evoluções antigas em array).
+    match /evolucoes_setores/{docId} {
+      allow get: if signedIn() && (resource == null || hasSectorAccess(resource.data.get('setorId', '')));
+      allow list: if hasSectorAccess(resource.data.get('setorId', ''));
+
+      // O id do documento começa pelo id do setor (evita ocupar o leito de outro setor)
+      // e as evoluções antigas (array "entries") não podem ser criadas por aqui.
+      allow create: if hasSectorAccess(request.resource.data.get('setorId', ''))
+        && docId.matches(request.resource.data.setorId + '_.*')
+        && !('entries' in request.resource.data);
+
+      // Evoluções antigas (array) ficam somente leitura: só metadados do leito mudam.
+      allow update: if hasSectorAccess(resource.data.get('setorId', ''))
+        && request.resource.data.get('setorId', '') == resource.data.get('setorId', '')
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['setorId', 'setorNome', 'leito', 'encerrado', 'encerradoEm', 'atualizadoEm', 'ownerUid', 'ownerEmail']);
+
+      allow delete: if isSectorOwner(resource.data.get('setorId', ''));
+
+      // Evoluções novas: um documento por evolução, com autor.
+      match /entries/{entryId} {
+        function parentSetor() {
+          return get(/databases/$(database)/documents/evolucoes_setores/$(docId)).data.get('setorId', '');
+        }
+
+        allow read: if hasSectorAccess(parentSetor());
+
+        allow create: if hasSectorAccess(parentSetor())
+          && request.resource.data.autorUid == request.auth.uid
+          && request.resource.data.autorEmail == myEmail();
+
+        // Só quem escreveu altera; o autor ou o dono do setor pode apagar.
+        allow update: if hasSectorAccess(parentSetor())
+          && resource.data.get('autorUid', '') == request.auth.uid
+          && request.resource.data.autorUid == resource.data.get('autorUid', '')
+          && request.resource.data.get('autorEmail', '') == resource.data.get('autorEmail', '');
+
+        allow delete: if hasSectorAccess(parentSetor())
+          && (resource.data.get('autorUid', '') == request.auth.uid
+              || isSectorOwner(parentSetor()));
+      }
     }
 
-    match /leitos_ativos/{documentId} {
-      allow read, write: if true;
+    // Episódio ativo do leito.
+    match /leitos_ativos/{docId} {
+      allow get: if signedIn() && (resource == null || hasSectorAccess(resource.data.get('setorId', '')));
+      allow list: if hasSectorAccess(resource.data.get('setorId', ''));
+      allow create: if hasSectorAccess(request.resource.data.get('setorId', ''))
+        && docId.matches(request.resource.data.setorId + '_.*');
+      allow update: if hasSectorAccess(resource.data.get('setorId', ''))
+        && request.resource.data.get('setorId', '') == resource.data.get('setorId', '');
+      allow delete: if isSectorOwner(resource.data.get('setorId', ''));
+    }
+
+    // Qualquer outra coleção: negado.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

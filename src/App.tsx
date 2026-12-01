@@ -34,9 +34,9 @@ import {
   PrescriptionEntry,
   DoseStatus
 } from './types';
-import { clinicalAuth } from './services/clinicalAuth';
+import { clinicalAuth, isDemoUser, toClinicalUser } from './services/clinicalAuth';
 import { computeFindings, evaluateDose } from './services/clinicalEngine';
-import { DRUGS } from './data/drugs';
+import { DRUGS, INDICATIONS } from './data/drugs';
 
 type ActiveTab = 'triagem' | 'consulta' | 'setores';
 type ViewMode = 'landing' | 'app';
@@ -79,6 +79,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoadingEvolution, setIsLoadingEvolution] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(true);
 
   // Toast helper
   const showToast = (msg: string) => {
@@ -116,18 +117,13 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
-        clinicalAuth.setActiveSession({
-          uid: currentUser.uid,
-          email: currentUser.email,
-          displayName: currentUser.displayName,
-          photoURL: currentUser.photoURL
-        });
-        await crivoFirestore.ensureUsuarioDoc(currentUser);
+        setEmailVerified(currentUser.emailVerified);
+        await crivoFirestore.ensureUsuarioDoc(toClinicalUser(currentUser));
       } else {
-        const active = clinicalAuth.getActiveSession();
-        if (active) {
-          setUser(active);
-          await crivoFirestore.ensureUsuarioDoc(active);
+        // Sem login no Firebase só existe o modo demonstração (local, sem nuvem).
+        const demo = clinicalAuth.getActiveSession();
+        if (demo) {
+          setUser(demo as any);
         } else {
           setUser(null);
           setViewMode('landing');
@@ -144,7 +140,7 @@ export default function App() {
     let list = await crivoFirestore.getSetores(target);
 
     // If demo account and no sectors yet, seed realistic demonstration sectors
-    if ((!list || list.length === 0) && target?.email?.includes('demo')) {
+    if ((!list || list.length === 0) && isDemoUser(target)) {
       list = [
         {
           id: 'setor_uti_geral',
@@ -209,10 +205,10 @@ export default function App() {
     const result: Record<string, DoseStatus | null> = {};
     for (const id of selectedDrugIds) {
       const drug = DRUGS[id];
-      result[id] = drug ? evaluateDose(drug, prescriptions[id], patientCtx.clcr) : null;
+      result[id] = drug ? evaluateDose(drug, prescriptions[id], patientCtx.clcr, patientCtx.dialise) : null;
     }
     return result;
-  }, [selectedDrugIds, prescriptions, patientCtx.clcr]);
+  }, [selectedDrugIds, prescriptions, patientCtx.clcr, patientCtx.dialise]);
 
   const handlePrescriptionChange = (id: string, entry: Partial<PrescriptionEntry>) => {
     setPrescriptions((prev) => ({
@@ -311,26 +307,40 @@ export default function App() {
       observacao: observacao.trim(),
       severidade,
       iniciais: patientCtx.pacienteIniciais.trim(),
+      contexto: [
+        patientCtx.emVM ? 'VM' : '',
+        patientCtx.emNPT ? 'NPT' : '',
+        patientCtx.dialise ? `Diálise: ${patientCtx.dialise.toUpperCase()}` : '',
+        patientCtx.gestacaoLactacao || '',
+        patientCtx.indications.length
+          ? `Indicação: ${patientCtx.indications.map((k) => INDICATIONS[k]?.name || k).join(', ')}`
+          : '',
+        patientCtx.creatininaInstavel ? 'Creatinina instável' : '',
+        patientCtx.ctxNota.trim(),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       idade: patientCtx.idade ?? '',
       clcr: patientCtx.clcr ?? '',
     };
 
-    const updated = [...evolutionEntries, newEntry];
-    setEvolutionEntries(updated);
-
-    const ok = await crivoFirestore.saveEvolucoes(
+    const res = await crivoFirestore.addEvolucao(
       patientCtx.setorId,
       setorNome,
       patientCtx.leito,
-      updated
+      newEntry
     );
+    setEvolutionEntries((prev) => [...prev, res.entry]);
 
-    if (ok) {
+    if (res.cloud) {
       setSyncError(null);
       showToast('Evolução clínica registrada com sucesso.');
+    } else if (isDemoUser(user)) {
+      setSyncError('modo demonstração');
+      showToast('Evolução salva neste navegador (modo demonstração).');
     } else {
-      setSyncError(crivoFirestore.lastError || 'falha ao sincronizar');
-      showToast(`Salvo na sessão local (${crivoFirestore.lastError || 'sincronizado'})`);
+      setSyncError(`não sincronizou: ${crivoFirestore.lastError || 'falha de comunicação'}`);
+      showToast('Salva só neste navegador. Não chegou ao servidor.');
     }
   };
 
@@ -403,7 +413,7 @@ export default function App() {
             setViewMode('app');
             await refreshSetores(activeUser);
 
-            if (activeUser.email?.includes('demo')) {
+            if (isDemoUser(activeUser)) {
               setPatientCtx(initialPatientCtx);
               setSelectedDrugIds([]);
               setEvolutionEntries([]);
@@ -462,15 +472,53 @@ export default function App() {
         isSyncing={isSyncing}
       />
 
+      {/* Aviso: e-mail ainda não verificado (necessário para setores compartilhados) */}
+      {user && !isDemoUser(user) && !emailVerified && (
+        <div className="bg-amber-50 text-amber-900 text-xs px-3 sm:px-6 py-2 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Verifique seu e-mail para acessar setores compartilhados com você. Enviamos uma mensagem
+            para <strong>{user.email}</strong>.
+          </span>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              className="px-2 py-1 rounded border border-amber-300 bg-white hover:bg-amber-100 cursor-pointer"
+              onClick={async () => {
+                const r = await clinicalAuth.resendVerification();
+                showToast(r.ok ? 'E-mail de verificação reenviado.' : r.error || 'Não foi possível reenviar.');
+              }}
+            >
+              Reenviar e-mail
+            </button>
+            <button
+              type="button"
+              className="px-2 py-1 rounded border border-amber-300 bg-white hover:bg-amber-100 cursor-pointer"
+              onClick={async () => {
+                const ok = await clinicalAuth.refreshVerification();
+                setEmailVerified(ok);
+                if (ok) {
+                  await refreshSetores();
+                  showToast('E-mail verificado.');
+                } else {
+                  showToast('Ainda não consta como verificado.');
+                }
+              }}
+            >
+              Já verifiquei
+            </button>
+          </span>
+        </div>
+      )}
+
       {/* Banner de Demonstração */}
-      {user?.email?.includes('demo') && (
+      {isDemoUser(user) && (
         <div className="bg-gradient-to-r from-teal-900 via-slate-900 to-indigo-950 text-white text-xs px-3 sm:px-6 py-2 border-b border-teal-500/30 shadow-xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="p-1 bg-teal-500/20 text-teal-300 rounded-md shrink-0">
               <Sparkles className="w-3.5 h-3.5" />
             </span>
             <span className="text-[11px] sm:text-xs">
-              <strong className="text-teal-300 font-semibold">Modo Demonstração Ativo:</strong> Use apenas dados fictícios. Todas as funções liberadas.
+              <strong className="text-teal-300 font-semibold">Modo Demonstração Ativo:</strong> Use apenas dados fictícios. Nada é enviado à nuvem: os dados ficam só neste navegador.
             </span>
           </div>
           <div className="flex items-center gap-3 text-[11px] font-mono">
@@ -593,6 +641,9 @@ export default function App() {
               patientCtx={patientCtx}
               onRouteChange={handleRouteChange}
               doseStatuses={doseStatuses}
+              prescriptions={prescriptions}
+              onPrescriptionChange={handlePrescriptionChange}
+              onRemoveDrug={handleRemoveDrug}
             />
               </div>
 
@@ -638,7 +689,7 @@ export default function App() {
                 showToast('Histórico atualizado.');
               }}
               isLoading={isLoadingEvolution}
-              syncError={syncError}
+              syncError={isDemoUser(user) ? 'modo demonstração' : syncError}
             />
           </div>
         )}
